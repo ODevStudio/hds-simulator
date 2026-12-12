@@ -48,7 +48,8 @@ function demoReceive(f) {
 
 function startSimulator() {
   simulation = true;
-  const client = simulator(demoReceive,linkState,() => mode === 'Practice' ? targets.flow.target : 5);
+  const client = simulator(demoReceive,linkState,() => mode === 'Practice' ? targets.flow.target : 5,
+    sample => recorder.weight(sample,sample.now));
   transport = {
     close:client.close,
     requestStatus() {},

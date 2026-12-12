@@ -341,6 +341,36 @@ async function dashboard(page, url, type, viewport) {
   }
 }
 
+async function delayedGraph(page, url) {
+  await page.clock.install();
+  for (const type of ['wifi','ble']) {
+    await page.goto(url+'?drs='+type);
+    const app = page.frameLocator('iframe');
+    const el = selector => app.locator(selector);
+    await el('#connect.online').waitFor();
+    await el('#picker').selectOption('0');
+    await el('#prepare').click();
+    await el('#start').click();
+    await el('#stop').waitFor();
+    for (const ms of [69900,3600,1100,1100,1200,3500,20200]) await page.clock.fastForward(ms);
+    await page.clock.runFor(250);
+    const section = await el('#graph').evaluate(canvas => {
+      const { samples, partial } = recorder.visible();
+      const points = samples.filter(s => s.timer_elapsed_ms >= 70000 && s.timer_elapsed_ms <= 80000);
+      const width = canvas.width-65;
+      const data = canvas.getContext('2d').getImageData(Math.ceil(35+width*70/120),
+        Math.floor(canvas.height*.67),Math.floor(width*10/120),1).data;
+      return {partial, count:points.length, lastSegment:samples.at(-1).segment,
+        holes:data.some((value,i)=>i%4 === 3 && !value)};
+    });
+    await el('#graph').screenshot({path:path.join(output,type+'-delayed-graph.png')});
+    check(!section.partial && !section.lastSegment,type+' delayed simulation has no false disconnects');
+    check(section.count===101 && !section.holes,type+' continuous 1:10 to 1:20 graph fill');
+    await el('#stop').click();
+    await el('#done').waitFor();
+  }
+}
+
 try {
   await promisify(execFile)(process.execPath, [path.join(currentCheckout, 'tools/build-pages.mjs'), '--current', currentCheckout, '--demo', root, '--output', site], { timeout: 30000, windowsHide: true });
   const files = await inventory(site);
@@ -386,6 +416,7 @@ try {
     }
     if (!touch) await isolation(pages[0].page, pages[1].page);
     for (const type of ['wifi','ble']) await dashboard(pages[1].page,pages[1].url,type,name);
+    if (!touch) await delayedGraph(pages[1].page,pages[1].url);
     await context.close();
   }
   check(requests.every(request => new URL(request).origin === origin), 'All static browser requests stay on the test origin');

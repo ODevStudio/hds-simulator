@@ -1,4 +1,5 @@
-function simulator(onFrame, onState, targetFlow) {
+function simulator(onFrame, onState, targetFlow, recordSample = onFrame) {
+  const interval = 100;
   let timer, config, run, counter = 0;
   const frame = {
     boot: crypto.getRandomValues(new Uint32Array(1))[0] || 1, now: 0, id: 0, phase: 0, mode: 0, guide: 0,
@@ -15,8 +16,12 @@ function simulator(onFrame, onState, targetFlow) {
   }
 
   function tick() {
-    if (run) {
-      const ms = Math.round(performance.now() - run.time);
+    const elapsedMs = run ? performance.now() - run.origin : 0;
+    if (run && run.nextMs > elapsedMs) return;
+    while (run && run.nextMs <= elapsedMs) {
+      const ms = run.nextMs;
+      run.nextMs += interval;
+      const phase = frame.phase;
       const delay = frame.mode ? 3000 : 0;
       const t = Math.max(0, ms - delay) / 1000;
       const seconds = Math.floor(t);
@@ -65,6 +70,10 @@ function simulator(onFrame, onState, targetFlow) {
       Object.assign(frame, { flow, seconds, now: run.origin + ms, sample_ms: run.origin + ms });
       if ((frame.mode && frame.weight >= (frame.target || 36)) || (frame.guide === 6 && t > run.at + 5) ||
           (ghost && seconds > ghost.start_s + ghost.weights_dg.length) || t >= 600) finish();
+      if (run && run.nextMs <= elapsedMs) {
+        if (!ms || frame.phase !== phase) onFrame({ ...frame });
+        else if (frame.trun) recordSample({ ...frame, shot_id: frame.id });
+      }
     }
     onFrame({ ...frame });
   }
@@ -73,7 +82,7 @@ function simulator(onFrame, onState, targetFlow) {
     connect() {
       onState('Simulator', true);
       tick();
-      timer = setInterval(tick, 100);
+      timer = setInterval(tick, interval);
     },
     close() { clearInterval(timer); },
     async send(op, data) {
@@ -82,14 +91,18 @@ function simulator(onFrame, onState, targetFlow) {
         const mode = data[0];
         if (mode) config = null;
         const origin = Math.floor(performance.now());
-        run = { time: origin, origin, previous: 0, peak: 0, index: 0, at: 0, poured: 0 };
+        run = { nextMs: 0, origin, previous: 0, peak: 0, index: 0, at: 0, poured: 0 };
         Object.assign(frame, { mode, origin_ms: origin, timer_start_ms: mode ? null : 0, first_drop_ms: null,
           trun: mode ? 0 : 1, phase: mode ? 1 : 2, id: ++counter, guide: 0, weight: 0, result: null, step: 0,
           next: 0, remaining: 0, pace: -1,
           dose_g: mode ? frame.espresso : config?.recipe ? config.recipe.dose_dg / 10 : frame.pour,
           target: mode && frame.enabled ? frame.espresso * frame.ratio : 0 });
       }
-      if (op === 4) finish();
+      if (op === 4) {
+        tick();
+        if (!run) return;
+        finish();
+      }
       if (op === 5) frame.weight = 0;
       if (op === 6) frame[data[0] ? 'espresso' : 'pour'] = (data[1] + data[2] * 256) / 10;
       if (op === 7) Object.assign(frame, { enabled: !!data[0], ratio: data[1] / 10 });
