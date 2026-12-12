@@ -1,0 +1,71 @@
+let demoConfig, cueKey, cueAt, extraction = false;
+function drsScaleGuideMode() { return demoConfig?.mode ?? 'free'; }
+function wifiRecipe() { return demoConfig?.recipe; }
+function connections() {
+  modal('Simulator', '<p>SofronioDRS · ' + (onScale ? 'WiFi' : 'BLE') + '</p>' +
+    (live ? '' : action('restart','rotate-ccw','Reset simulator',true)));
+  if (!live) click('restart', () => {
+    transport.close();
+    demoConfig = null;
+    extraction = false;
+    startSimulator();
+    $('dialog').close();
+  });
+}
+
+function updateOled(f) {
+  const recipe = demoConfig?.recipe;
+  const setup = recipe && !live && !selected && !extraction;
+  const guide = setup ? 1 : f.guide;
+  const step = guide === 4 || guide === 5 ? f.step : 0;
+  const reached = guide === 4 && f.target && f.weight >= f.target;
+  const cue = reached ? '' : recipe?.steps[step-1]?.cue || '';
+  const key = [f.id,step,cue].join(':');
+  if (key !== cueKey) {
+    cueAt = f.now;
+    cueKey = key;
+  }
+  const drs = {
+    ...f, extraction, guide, step, cue, cueAt, reached:!!reached,
+    mode: !extraction && !recipe ? Number(mode === 'Espresso') : f.mode,
+    dose:f.dose_g, count:recipe?.steps.length, doseDg:recipe?.dose_dg,
+    targetDg:guide >= 4 && guide <= 6 ? Math.round(f.target*10) : 0,
+    start:f.phase === 1 ? 3 : 0, ghost:demoConfig?.ghost
+  };
+  if (!extraction) Object.assign(drs, {result:null,weight:0,seconds:0,flow:0,mode:recipe ? 0 : drs.mode});
+  window.frameElement?.dispatchEvent(new CustomEvent('drs-frame',{detail:drs}));
+}
+
+function demoReceive(f) {
+  if (onScale) {
+    const target = f.mode && f.target || null;
+    f.interval = 100;
+    f.metadata = {...f,target_g:target,target_min_g:target ? Math.max(0,target-2) : null};
+  }
+  receive(f);
+  updateOled(f);
+}
+
+function startSimulator() {
+  simulation = true;
+  const client = simulator(demoReceive,linkState,() => mode === 'Practice' ? targets.flow.target : 5);
+  transport = {
+    close:client.close,
+    requestStatus() {},
+    async send(op,data) {
+      if (op === 10) {
+        demoConfig = data;
+        extraction = false;
+      }
+      if (op === 3) {
+        extraction = true;
+        if (data[0]) demoConfig = null;
+      }
+      if (onScale && op === 6) data = [data[0],data[1] & 255,data[1] >> 8];
+      await client.send(op,data);
+    }
+  };
+  client.connect();
+}
+
+document.addEventListener('DOMContentLoaded',startSimulator,{once:true});

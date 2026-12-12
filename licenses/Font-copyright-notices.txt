@@ -38,6 +38,10 @@ u8g2_font_helvR10_tr
   BBX Build Mode: 0
 */
 
+u8g2_font_open_iconic_www_1x_t
+  Fontname: open_iconic_www_1x
+  Copyright: https://github.com/iconic/open-iconic, SIL OPEN FONT LICENSE
+
 u8g2_font_fub14_tr
 /*
   Fontname: -FreeType-FreeUniversal-Bold-R-Normal--20-200-72-72-P-102-ISO10646-1

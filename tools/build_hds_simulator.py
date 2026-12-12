@@ -19,6 +19,7 @@ SIMULATOR_CORRECTIONS = (
     "demo-button-feedback-side-lines",
     "demo-menu-xor-corner-icons",
     "demo-battery-info-compact-labels",
+    "demo-sofronio-drs",
 )
 
 
@@ -41,12 +42,14 @@ def generateProduction(cache):
               "FONT_EXTRACTION", "LCDWidth", "LCDHeight", "AC(T)", "AR(T)", "AM()", "AT()")
     output = [next(line.split("//")[0].rstrip() for line in display.splitlines()
                    if line.startswith(f"#define {name} ")) for name in macros]
-    for name in ("OVER_WEIGHT", "Margin_Top", "Margin_Bottom", "Margin_Left", "Margin_Right"):
+    for name in ("OVER_WEIGHT", "Margin_Top", "Margin_Bottom", "Margin_Left", "Margin_Right",
+                 "PositiveTolerance", "NegativeTolerance"):
         output.append(next(line.split("//")[0].rstrip() for line in files["include/config.h"].splitlines()
                            if line.startswith(f"#define {name} ")))
     output.extend(line for line in display.splitlines() if line.startswith("static const unsigned char image_"))
     functions = {
-        "include/display.h": ("char* sec2sec(unsigned long n)", "char* ltrim(char* s)",
+        "include/display.h": ("static inline void formatFloatSafe(char* buffer, size_t len, float value, int precision)",
+                              "char* sec2sec(unsigned long n)", "char* ltrim(char* s)",
                               "char* rtrim(char* s)", "char* trim(char* s)",
                               "void refreshOLED(char* input, const uint8_t* font)"),
         "include/boot_startup.h": ("void renderBootLogo()",),
@@ -70,7 +73,8 @@ def generateProduction(cache):
     hashes = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in files}
     for name in ("include/app_prompt_scroll.h", "include/energy_runtime_policy.h", "include/mdns_name.h",
                  "examples/hds-simulator/renderer/adapter.h", "examples/hds-simulator/renderer/renderer.cpp",
-                 "tools/build_hds_simulator.py"):
+                 "examples/hds-simulator/renderer/sofronio.h", "examples/hds-simulator/renderer/drs_oled.inc",
+                 "examples/hds-simulator/renderer/drs_types.inc", "tools/build_hds_simulator.py"):
         hashes[name] = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
     return {"sourceCommit": commit, "sourceHashes": hashes, "productionFunctions": functions,
             "emscriptenVersion": EMSCRIPTEN_VERSION, "u8g2Version": U8G2_VERSION,

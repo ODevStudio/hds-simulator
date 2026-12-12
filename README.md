@@ -18,6 +18,14 @@ its own settings.
 The local WebSocket API is available only in the standalone packages or local server,
 not on GitHub Pages. There is no Bluetooth connection in either version.
 
+The demo also includes the [SofronioDRS WiFi dashboard](https://odevstudio.github.io/hds-simulator/demo/?drs=wifi)
+and [BLE dashboard](https://odevstudio.github.io/hds-simulator/demo/?drs=ble).
+Both start with simulated scale readings. Loading a recipe shows the dosing
+screen; starting a brew drives the HDS OLED, graph and history from the same
+session. Select the display to enlarge it. These views share browser-local
+history, never pair with a scale and do not implement a radio emulator.
+The menu simulator remains available at the original demo URL.
+
 Pushes to either branch redeploy both pages through `.github/workflows/pages.yml`.
 The site contains only the browser app, renderer and legal notices, not the local
 server, dependencies or connection credentials. The renderer stays prebuilt:
@@ -92,6 +100,17 @@ feedback and App Text scrolling from
 The simulator already includes the charging-icon fix from that release. Renderer
 metadata records the reference source hashes and simulator-only changes. This
 repository is not a hardware-firmware release and does not simulate the ADC.
+
+The demo includes the drawing functions from OpenScale's SofronioDRS
+`main` patch. Refresh the checked-in snapshots with the plugin directory
+and its staged main filesystem. The web importer copies only browser code,
+recipe media and notices; it excludes both real transports. The bridge
+and dashboard controller are simulator-only and are not installed on HDS.
+
+```sh
+node tools/import-drs-web.mjs /path/to/plugins/hds-drs /path/to/custom-data
+node tools/import-drs-oled.mjs /path/to/plugins/hds-drs
+```
 
 Only changing the native OLED renderer requires Python and an activated
 Emscripten 3.1.74 SDK. U8g2 2.36.18 and ArduinoJson 7.4.3 source is vendored:

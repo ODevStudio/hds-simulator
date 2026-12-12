@@ -21,6 +21,21 @@ publication was requested by a collaborator who identified themselves as
 working for Decent Espresso. Photograph rights remain with their owner; the
 program's GPL license does not grant unrelated reuse rights for that image.
 
+## SofronioDRS Demo
+
+The dashboard and OLED drawing code come from the OpenScale hds-drs
+plugin (GPLv3), derived from SofronioDRS. Recipe details include brewing
+sources and adaptation notes. The BLE view includes the plugin's three
+preset covers and its recipe collection. The [Spiral 350 image](https://pxhere.com/en/photo/1488461)
+by rawpixel.com was marked [CC0](https://pxhere.com/en/license).
+The other 17 collection images are generated illustrations, not official
+product photographs or endorsements.
+
+- [Lucide icons](licenses/DRS-LICENSE-lucide-static)
+- [Archivo](licenses/DRS-LICENSE-archivo) and [Manrope](licenses/DRS-LICENSE-manrope)
+- [Open Iconic](https://github.com/iconic/open-iconic), U8g2 WiFi glyph,
+  [SIL Open Font License](licenses/OFL-1.1.txt)
+
 ## Fonts
 
 Fixed bitmap fonts identify themselves as public domain. Helvetica carries

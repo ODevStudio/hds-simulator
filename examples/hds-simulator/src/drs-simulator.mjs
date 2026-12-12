@@ -1,0 +1,101 @@
+function simulator(onFrame, onState, targetFlow) {
+  let timer, config, run, counter = 0;
+  const frame = {
+    boot: crypto.getRandomValues(new Uint32Array(1))[0] || 1, now: 0, id: 0, phase: 0, mode: 0, guide: 0,
+    weight: 0, flow: 0, start: 0, step: 0, remaining: 0, trun: 0, target: 0, next: 0, seconds: 0,
+    pour: 16, espresso: 18, enabled: true, ratio: 2, capture: 0, container: 0, subtract: false, choice: 0
+  };
+
+  function finish() {
+    if (!run) return;
+    frame.result = { weight_g: frame.weight, timer_seconds: frame.seconds, ratio: frame.weight / frame.dose_g,
+      average_flow_g_s: frame.weight / Math.max(1, frame.seconds), peak_flow_g_s: run.peak };
+    Object.assign(frame, { phase: 3, trun: 0, guide: config?.recipe ? 7 : 0, sample_ms: null, start: 0 });
+    run = null;
+  }
+
+  function tick() {
+    if (run) {
+      const ms = Math.round(performance.now() - run.time);
+      const delay = frame.mode ? 3000 : 0;
+      const t = Math.max(0, ms - delay) / 1000;
+      const seconds = Math.floor(t);
+      const recipe = config?.recipe;
+      const ghost = config?.ghost;
+      let flow = targetFlow() + Math.sin(t * 1.7) * 0.8;
+      if (frame.mode) {
+        flow = ms < delay ? 0 : 1.45 + Math.sin(t * 1.4) * 0.18;
+        if (flow) Object.assign(frame, { phase: 2, trun: 1, timer_start_ms: delay, first_drop_ms: delay });
+      } else if (recipe) {
+        const { steps } = recipe;
+        while (run.index < steps.length) {
+          const i = run.index;
+          const step = steps[i];
+          const previous = run.poured;
+          const target = step.target_dg / 10 || previous;
+          const pace = drsRecipeStepPace(step) || step.seconds * 0.55 || (target - previous) / 5;
+          const elapsed = t - run.at;
+          const duration = step.seconds || pace;
+          if (elapsed >= duration) {
+            run.at += duration;
+            run.poured = target;
+            run.index++;
+            continue;
+          }
+          const ideal = previous + (target - previous) * Math.min(1, elapsed / pace);
+          flow = elapsed < pace ? (target - previous) / pace : 0;
+          Object.assign(frame, { step: i + 1, guide: step.target_dg ? 4 : 5, target,
+            next: (steps.slice(i + 1).find(s => s.target_dg)?.target_dg || 0) / 10,
+            pace: drsRecipeStepPace(step) ? ideal : -1, remaining: Math.max(0, (duration - elapsed) * 1000) });
+          frame.weight = ideal;
+          break;
+        }
+        if (run.index === steps.length) {
+          Object.assign(frame, { guide: 6, remaining: 0, step: 0, next: 0, weight:run.poured, target:run.poured });
+          flow = 0;
+        }
+      } else if (ghost) {
+        const i = seconds - ghost.start_s;
+        flow = i < 0 || i + 1 >= ghost.weights_dg.length ? 0 :
+          Math.max(0, (ghost.weights_dg[i + 1] - ghost.weights_dg[i]) / 10 + Math.sin(t) * 0.35);
+      }
+      if (!recipe) frame.weight += (t - run.previous) * flow;
+      run.previous = t;
+      run.peak = Math.max(run.peak, flow);
+      Object.assign(frame, { flow, seconds, now: run.origin + ms, sample_ms: run.origin + ms });
+      if ((frame.mode && frame.weight >= (frame.target || 36)) || (frame.guide === 6 && t > run.at + 5) ||
+          (ghost && seconds > ghost.start_s + ghost.weights_dg.length) || t >= 600) finish();
+    }
+    onFrame({ ...frame });
+  }
+
+  return {
+    connect() {
+      onState('Simulator', true);
+      tick();
+      timer = setInterval(tick, 100);
+    },
+    close() { clearInterval(timer); },
+    async send(op, data) {
+      if (op === 10) config = data;
+      if (op === 3) {
+        const mode = data[0];
+        if (mode) config = null;
+        const origin = Math.floor(performance.now());
+        run = { time: origin, origin, previous: 0, peak: 0, index: 0, at: 0, poured: 0 };
+        Object.assign(frame, { mode, origin_ms: origin, timer_start_ms: mode ? null : 0, first_drop_ms: null,
+          trun: mode ? 0 : 1, phase: mode ? 1 : 2, id: ++counter, guide: 0, weight: 0, result: null, step: 0,
+          next: 0, remaining: 0, pace: -1,
+          dose_g: mode ? frame.espresso : config?.recipe ? config.recipe.dose_dg / 10 : frame.pour,
+          target: mode && frame.enabled ? frame.espresso * frame.ratio : 0 });
+      }
+      if (op === 4) finish();
+      if (op === 5) frame.weight = 0;
+      if (op === 6) frame[data[0] ? 'espresso' : 'pour'] = (data[1] + data[2] * 256) / 10;
+      if (op === 7) Object.assign(frame, { enabled: !!data[0], ratio: data[1] / 10 });
+      if (op === 8 && data[0]) frame.container = 142.5;
+      if (op === 9) frame.subtract = !!data[0];
+      tick();
+    }
+  };
+}

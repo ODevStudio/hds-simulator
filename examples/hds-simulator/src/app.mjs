@@ -95,6 +95,11 @@ function tick(wallTime) {
 }
 
 async function initialize() {
+  const drs = new URLSearchParams(location.search).get('drs');
+  if (drs === 'wifi' || drs === 'ble') {
+    const { startDashboard } = await import('./dashboard.mjs');
+    return startDashboard(drs);
+  }
   document.body.classList.toggle('touch', navigator.maxTouchPoints > 0);
   hydrateIcons();
   const actions = { send, getSnapshot, setPlaying, isPlaying: () => playing, advanceTime,
@@ -112,6 +117,7 @@ async function initialize() {
 
 export const ready = initialize();
 ready.catch(error => {
-  document.getElementById('notice').textContent = 'OLED renderer unavailable';
+  const notice = document.getElementById('notice') || document.body.appendChild(document.createElement('p'));
+  notice.textContent = 'Simulator unavailable';
   console.error(error);
 });

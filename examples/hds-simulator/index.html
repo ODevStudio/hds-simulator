@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="hds-control-api" content="">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>HDS Browser Simulator</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="styles.css">
@@ -13,7 +13,9 @@
 <body>
   <header class="app-header chrome">
     <div class="identity"><span class="brand">HDS<span class="brand-dot"></span></span><div><h1>Browser Simulator</h1><span class="version">V8.1 <span aria-hidden="true">/</span> 3.1.17</span></div></div>
-    <div class="header-state"><span class="connection-dot"></span><span>Local simulation</span></div>
+    <nav class="drs-links" aria-label="SofronioDRS simulator">
+      <strong>SofronioDRS</strong><a href="?drs=wifi">WiFi</a><a href="?drs=ble">BLE</a>
+    </nav>
   </header>
   <div class="workspace">
     <aside class="controls chrome" aria-label="Simulation controls">

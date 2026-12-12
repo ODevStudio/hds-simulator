@@ -275,8 +275,74 @@ async function isolation(currentPage, demoPage) {
   check(await currentPage.evaluate(() => localStorage.getItem('hds-pages-unrelated')) === 'keep', 'Both resets preserve unrelated origin storage');
 }
 
+async function dashboard(page, url, type, viewport) {
+  const label = type+'-'+viewport;
+  const wifi = type === 'wifi';
+  const capture = name => page.screenshot({path:path.join(output,label+'-'+name+'.png')});
+  page.setDefaultTimeout(6000);
+  try {
+    await page.goto(url);
+    await page.locator('.drs-links a[href="?drs='+type+'"]').click();
+    const app = page.frameLocator('iframe');
+    const el = selector => app.locator(selector);
+    await el('#connect.online').waitFor();
+    await el('#picker').waitFor();
+    check(await page.locator('.scale-photo').evaluate(image=>{
+      const box = image.getBoundingClientRect();
+      const oled = document.querySelector('#oled').getBoundingClientRect();
+      return image.naturalWidth === 2362 && Math.abs(box.left + box.width*.45978 - oled.left)<1 &&
+        Math.abs(box.top + box.height*.77502 - oled.top)<1;
+    }),label+' OLED registered with scale photograph');
+    check(await el('#picker option').count() === 21, label+' recipe count');
+    if (wifi) check(await el('img').count() === 0, label+' photo-free');
+    else await el('.recipe[aria-current=true] img').evaluate(image=>image.decode());
+    await capture('shelf');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),label+' fits viewport');
+    check(await el('body').evaluate(body=>body.scrollWidth <= body.clientWidth),label+' dashboard fits');
+    await el('#picker').selectOption('9');
+    await el('#prepare').click();
+    await el('#send').click();
+    await page.waitForFunction(()=>document.querySelector('output').value === 'Dose');
+    const setup = await pixels(page);
+    check(setup.filter(p=>p===186).length>100,label+' setup OLED');
+    await el('#start').click();
+    await el('#stop').waitFor();
+    await page.waitForFunction(()=>document.querySelector('#oled').ariaLabel.startsWith('Brewing, ') &&
+      !document.querySelector('#oled').ariaLabel.includes(' 0 s'));
+    const brewing = await pixels(page);
+    check(brewing.filter((p,i)=>p!==setup[i]).length>100,label+' pour OLED');
+    await capture('live');
+    await page.locator('.drs-display').click();
+    await el('#stop').click();
+    await el('#done').waitFor();
+    const result = await pixels(page);
+    check(result.filter((p,i)=>p!==brewing[i]).length>100,label+' result OLED');
+    await capture('result');
+    await el('#done').click();
+    await el('#back').click();
+    await el('#picker').selectOption('15');
+    await el('#prepare').click();
+    await el('#review').click();
+    await el('#saveProfile').click();
+    await el('#start').click();
+    await page.waitForFunction(()=>document.querySelector('#oled').ariaLabel.startsWith('First drop'));
+    await page.waitForFunction(()=>document.querySelector('#oled').ariaLabel.startsWith('Brewing, '));
+    await el('#detail').filter({hasText:/32.0 g/}).waitFor();
+    await capture('espresso');
+    await el('#stop').click();
+    await el('#done').click();
+    await el('#history').click();
+    await el('.entry').nth(1).waitFor();
+    check((await el('.entry').first().innerText()).includes('Sim'),label+' simulator history');
+  } catch (error) {
+    console.error(label,errors);
+    await capture('failed');
+    throw error;
+  }
+}
+
 try {
-  await promisify(execFile)(process.execPath, [path.join(root, 'tools/build-pages.mjs'), '--current', currentCheckout, '--demo', root, '--output', site], { timeout: 30000, windowsHide: true });
+  await promisify(execFile)(process.execPath, [path.join(currentCheckout, 'tools/build-pages.mjs'), '--current', currentCheckout, '--demo', root, '--output', site], { timeout: 30000, windowsHide: true });
   const files = await inventory(site);
   check(files.every(file => !/(^|\/)(server|api|node_modules|packaging|tests|runtime|\.git|\.codegraph|\.pio[^/]*)(\/|$)/i.test(file) && !/(^|\/)(server\.mjs|connection\.json|package(?:-lock)?\.json)$/.test(file)), 'Pages artifact excludes servers, dependencies, tests and private/build files');
   for (const variant of ['', 'demo/']) {
@@ -293,7 +359,7 @@ try {
     ['desktop', { width: 1440, height: 960 }, false],
     ['mobile', { width: 390, height: 844 }, true],
   ]) {
-    const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, reducedMotion:'reduce' });
     context.on('request', request => { requests = [...requests, request.url()]; });
     context.on('page', page => {
       page.on('pageerror', error => { errors = [...errors, error.message]; });
@@ -319,6 +385,7 @@ try {
       await batteryInfo(page, variant, label, touch);
     }
     if (!touch) await isolation(pages[0].page, pages[1].page);
+    for (const type of ['wifi','ble']) await dashboard(pages[1].page,pages[1].url,type,name);
     await context.close();
   }
   check(requests.every(request => new URL(request).origin === origin), 'All static browser requests stay on the test origin');

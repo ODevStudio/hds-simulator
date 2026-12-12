@@ -29,6 +29,38 @@ h1 { font-size: 16px; line-height: 22px; margin: 0; font-weight: 600; }
 .version span { color: #aeb9b9; padding: 0 6px; }
 .header-state { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .connection-dot, .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #52977e; }
+.drs-links { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.drs-links strong { margin-right: 8px; }
+.drs-links a { text-align: center; text-decoration: none; color: var(--accent); background: var(--accent-light); padding: 10px 15px; border-radius: 6px; font-weight: 600; }
+.drs-links a:hover { background: #d3ebe0; }
+.drs-links a[aria-current] { color: white; background: var(--accent); }
+.drs { height: 100dvh; display: flex; flex-direction: column; background: #fff; }
+.drs iframe { border: none; width: 100%; min-height: 0; flex: 1; }
+.drs-top { display: grid; grid-template-columns: 1fr 415px 1fr; align-items: center; padding: 0 32px; border-bottom: 1px solid var(--line); }
+.drs-top .drs-links { flex-wrap: wrap; }
+.drs-top .drs-links strong { flex-basis: 100%; }
+.drs-state { display: grid; justify-self: end; gap: 7px; }
+.drs-state span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.drs-display { display: grid; place-items: center; padding: 0; border: 0; overflow: hidden; }
+.drs-display .scale-photo { inset: 0; }
+.drs-display.enlarged .scale-layer { display: contents; }
+.drs-display.enlarged :is(.scale-photo,.oled-cover) { display: none; }
+.drs-display.enlarged #oled { width: 60%; inset: 3% 20%; }
+.drs-display .scale-window.detail { width: 100%; }
+@media (max-width: 760px) {
+  .drs-state, .app-header .drs-links strong { display: none; }
+  .drs-top { padding: 0 10px; grid-template-columns: 120px minmax(0, 340px); justify-content: space-between; }
+  .drs-top .drs-links strong { font-size: 12px; }
+  .drs-links a { padding: 9px 10px; }
+}
+@media (max-width: 450px) {
+  .app-header .identity { gap: 8px; }
+  .app-header .version { display: none; }
+  .app-header .identity h1 { width: 70px; line-height: 16px; }
+  .drs-display .scale-window.detail { aspect-ratio: 2.6; }
+  .drs-display .detail .scale-layer { width: 267%; left: -92%; top: -261%; }
+  .drs-display.enlarged #oled { width: 72%; inset: 3% 14%; }
+}
 .workspace { display: grid; grid-template-columns: 294px minmax(0, 1fr); min-height: calc(100vh - 76px); }
 .controls { background: #fbfcfc; border-right: 1px solid var(--line); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

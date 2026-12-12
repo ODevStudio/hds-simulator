@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "8a723985843e83acec2d4e5937183229692f7c09",
+  "sourceCommit": "db66bd02a80b80115e313bb6c563b2dc8d3721d1",
   "sourceHashes": {
     "include/display.h": "4693ac8ba1f02a23f7f073626c329ee0115951824d2fdf28ec5c286e7fe805a3",
     "include/config.h": "b5e8dcf6f84936b24f03d2b11457bdc3437a7ae1d27d79b7b4a2fdedfcea167c",
@@ -10,12 +10,16 @@
     "include/app_prompt_scroll.h": "13a726a85d94fd207d330726f53e637fb4b9d880559860c86b8aa59c0de9952d",
     "include/energy_runtime_policy.h": "ae27107cbe831eac009c2ec4cd186c9f604b231e8102f15bf3e337e67b3bea0b",
     "include/mdns_name.h": "7598218f203594af92d162b8892f862300bd95cdaddbe19218828fb2548b75a7",
-    "examples/hds-simulator/renderer/adapter.h": "4701fbb8cf85670ffb5bc099d6cf7d3b4c50600f27f42db9af521e0b9cdf6d46",
-    "examples/hds-simulator/renderer/renderer.cpp": "cac395cd370076fb394f9f79db473fe7aa33318706c320062bded9557f87c29f",
-    "tools/build_hds_simulator.py": "3785ceca1985799e4ecebf0870e66be94ba0e5c60c5426e5e7f67969f264fac0"
+    "examples/hds-simulator/renderer/adapter.h": "e309d595350fb675d831bcf8d6bb2269942c7213b53518b6aaa1cda42aa02b69",
+    "examples/hds-simulator/renderer/renderer.cpp": "aa37a500eb6f2a6efb1d66933ffef78ef389247370a7def7bd445a3475548c0d",
+    "examples/hds-simulator/renderer/sofronio.h": "40f77d79e3d786c836a92eb3e299990aba50d9f74bd53dd0d9be2fe562991193",
+    "examples/hds-simulator/renderer/drs_oled.inc": "be0e97a4121abd97d04a6e3d550008d54a2ef07a2334264528afa8b2548aa8b3",
+    "examples/hds-simulator/renderer/drs_types.inc": "c41a93972944402a2bc65c5e7aeba65885cb60c1dc70d8779986044cc0f9cb6a",
+    "tools/build_hds_simulator.py": "1945884456953156e7e98d6892db0dcd30df39dba610906e47031cfc2434dce5"
   },
   "productionFunctions": {
     "include/display.h": [
+      "static inline void formatFloatSafe(char* buffer, size_t len, float value, int precision)",
       "char* sec2sec(unsigned long n)",
       "char* ltrim(char* s)",
       "char* rtrim(char* s)",
@@ -57,7 +61,8 @@
     "demo-menu-four-row-button-sidebar",
     "demo-button-feedback-side-lines",
     "demo-menu-xor-corner-icons",
-    "demo-battery-info-compact-labels"
+    "demo-battery-info-compact-labels",
+    "demo-sofronio-drs"
   ],
   "u8g2SourceHash": "5e9db39d6515eeb7719754368ae684aec8736224cd8c0849a09c486562860254"
 }

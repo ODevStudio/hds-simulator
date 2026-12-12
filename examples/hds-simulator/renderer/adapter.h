@@ -31,6 +31,10 @@ struct NativeDisplay {
   int getStrWidth(const char *text) { return u8g2_GetStrWidth(&display, text); }
   int getUTF8Width(const char *text) { return u8g2_GetUTF8Width(&display, text); }
   int getMaxCharHeight() { return u8g2_GetMaxCharHeight(&display); }
+  int getAscent() { return u8g2_GetAscent(&display); }
+  void setClipWindow(int x, int y, int right, int bottom) { u8g2_SetClipWindow(&display, x, y, right, bottom); }
+  void setMaxClipWindow() { u8g2_SetMaxClipWindow(&display); }
+  void drawFrame(int x, int y, int w, int h) { u8g2_DrawFrame(&display, x, y, w, h); }
   void firstPage() { u8g2_FirstPage(&display); }
   bool nextPage() { return u8g2_NextPage(&display); }
   void drawStr(int x, int y, const char *text) { u8g2_DrawStr(&display, x, y, text); }

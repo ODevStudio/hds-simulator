@@ -33,7 +33,10 @@ constexpr int BUTTON_CIRCLE = 1, BUTTON_SQUARE = 2, USB_DET = 3, LOW = 0;
 constexpr int WIFI_STA = 1, WIFI_AP = 2, WL_CONNECTED = 3;
 constexpr int KEY_SCREEN_FLIP = 1;
 struct { unsigned long batterySampleSequence = 1; } powerCadence;
-struct { unsigned long elapsed() { return simTimerSeconds; } } stopWatch;
+struct {
+  unsigned long elapsed() { return simTimerSeconds; }
+  bool isRunning() { return input["timerRunning"] | false; }
+} stopWatch;
 String actionMessage = "Default", actionMessage2 = "Default";
 unsigned long t_actionMessage = 0, lastMenuFrameRender = 0;
 int t_actionMessageDelay = 0;
@@ -49,7 +52,8 @@ char minsec[10] = {};
 
 unsigned long millis() { return simNow; }
 int digitalRead(int pin) {
-  return (pin == BUTTON_CIRCLE ? simCircle : pin == BUTTON_SQUARE ? simSquare : simUsb) ? LOW : 1;
+  return (pin == BUTTON_CIRCLE ? simCircle : pin == BUTTON_SQUARE ? simSquare :
+          pin == USB_DET ? simUsb : simUsb && simCharging) ? LOW : 1;
 }
 int batteryPercent() { return simBatteryPercent; }
 bool bleHasLiveClient() { return simBleConnected; }
@@ -215,6 +219,8 @@ void configureSnapshot() {
   currentSelection = currentMenuSize ? currentMenu[currentIndex] : nullptr;
 }
 
+#include "sofronio.h"
+
 void drawWeighing() {
   const auto prompt = input["prompt"];
   const bool showPrompt = (prompt["visible"] | false) && !b_shutdownFailBle && f_displayedValue <= OVER_WEIGHT;
@@ -285,7 +291,8 @@ extern "C" const uint8_t *hdsRender(const char *json) {
   else if (screen == "charging") {
     t_oled_refresh = static_cast<uint32_t>(simNow - 1000UL);
     chargingOLED(simBatteryPercent, f_batteryVoltage);
-  } else if (screen == "weighing") drawWeighing();
+  } else if (screen == "sofronio") drawSofronio();
+  else if (screen == "weighing") drawWeighing();
   else drawMenuFrame();
   const auto buffer = u8g2_GetBufferPtr(&u8g2.display);
   for (int y = 0; y < 64; ++y) {
