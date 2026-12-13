@@ -1,4 +1,51 @@
-function simulator(onFrame, onState, targetFlow, recordSample = onFrame) {
+function simulatedPour(recipe, t) {
+  let previous = 0, at = 0;
+  const { steps } = recipe;
+  for (const [i, step] of steps.entries()) {
+    const target = step.target_dg / 10 || previous;
+    const pace = drsRecipeStepPace(step) || step.seconds * 0.55 || (target - previous) / 5;
+    const elapsed = t - at;
+    const duration = step.seconds || pace;
+    if (elapsed < duration) {
+      const weight = previous + (target - previous) * Math.min(1, elapsed / pace);
+      return { step:i+1, guide:step.target_dg ? 4 : 5, target, weight,
+        flow:elapsed < pace ? (target - previous) / pace : 0,
+        next:(steps.slice(i+1).find(s => s.target_dg)?.target_dg || 0) / 10,
+        pace:drsRecipeStepPace(step) ? weight : -1, remaining:(duration - elapsed) * 1000 };
+    }
+    at += duration;
+    previous = target;
+  }
+  return { guide:6, remaining:0, step:0, next:0, weight:previous, target:previous, flow:0, pace:-1, drainAt:at };
+}
+
+function simulatorReplay(brew, interval) {
+  const ref = brew?.reference;
+  if (!ref || ref.shot.mode !== 0) return null;
+  const { shot, entry } = ref;
+  const { recipe, samples } = shot;
+  const end = samples.at(-1)?.timer_elapsed_ms;
+  if (samples.length < 2 || !Number.isInteger(end) || end < interval) return null;
+  if (!shot.partial) return shot;
+  if (!recipe || entry.name !== 'Sim · ' + recipe.name || end >= maxDrsSamples * interval) return null;
+  let plan;
+  try { plan = validateDrsRecipe(recipe); } catch { return null; }
+  if (!samples.every(point => {
+    const expected = simulatedPour(plan,point.timer_elapsed_ms / 1000);
+    return point.weight_g === expected.weight && point.flow_g_s === expected.flow;
+  })) return null;
+  const restored = [];
+  for (let ms = 0; ms < end; ms += interval) {
+    const { weight, flow } = simulatedPour(plan,ms / 1000);
+    restored.push({ timer_elapsed_ms:ms, weight_g:weight, flow_g_s:flow, segment:0 });
+  }
+  restored.push({ ...samples.at(-1), segment:0 });
+  const replay = { ...shot, samples:restored };
+  brew.reference = { ...ref, shot:replay };
+  return replay;
+}
+
+function simulator(onFrame, onState, targetFlow, recordSample = onFrame, getBrew = () => null) {
   const interval = 100;
   let timer, config, run, counter = 0;
   const frame = {
@@ -27,49 +74,31 @@ function simulator(onFrame, onState, targetFlow, recordSample = onFrame) {
       const seconds = Math.floor(t);
       const recipe = config?.recipe;
       const ghost = config?.ghost;
+      const replay = run.replay;
       let flow = targetFlow() + Math.sin(t * 1.7) * 0.8;
       if (frame.mode) {
         flow = ms < delay ? 0 : 1.45 + Math.sin(t * 1.4) * 0.18;
         if (flow) Object.assign(frame, { phase: 2, trun: 1, timer_start_ms: delay, first_drop_ms: delay });
       } else if (recipe) {
-        const { steps } = recipe;
-        while (run.index < steps.length) {
-          const i = run.index;
-          const step = steps[i];
-          const previous = run.poured;
-          const target = step.target_dg / 10 || previous;
-          const pace = drsRecipeStepPace(step) || step.seconds * 0.55 || (target - previous) / 5;
-          const elapsed = t - run.at;
-          const duration = step.seconds || pace;
-          if (elapsed >= duration) {
-            run.at += duration;
-            run.poured = target;
-            run.index++;
-            continue;
-          }
-          const ideal = previous + (target - previous) * Math.min(1, elapsed / pace);
-          flow = elapsed < pace ? (target - previous) / pace : 0;
-          Object.assign(frame, { step: i + 1, guide: step.target_dg ? 4 : 5, target,
-            next: (steps.slice(i + 1).find(s => s.target_dg)?.target_dg || 0) / 10,
-            pace: drsRecipeStepPace(step) ? ideal : -1, remaining: Math.max(0, (duration - elapsed) * 1000) });
-          frame.weight = ideal;
-          break;
-        }
-        if (run.index === steps.length) {
-          Object.assign(frame, { guide: 6, remaining: 0, step: 0, next: 0, weight:run.poured, target:run.poured });
-          flow = 0;
-        }
+        const point = simulatedPour(recipe,t);
+        Object.assign(frame,point);
+        flow = point.flow;
+      } else if (replay) {
+        const weight = drsReferenceWeight(replay.samples,ms);
+        while (replay.samples[run.cursor+1]?.timer_elapsed_ms <= ms) run.cursor++;
+        flow = weight === null ? 0 : replay.samples[run.cursor].flow_g_s;
+        if (weight !== null) frame.weight = weight;
       } else if (ghost) {
         const i = seconds - ghost.start_s;
         flow = i < 0 || i + 1 >= ghost.weights_dg.length ? 0 :
           Math.max(0, (ghost.weights_dg[i + 1] - ghost.weights_dg[i]) / 10 + Math.sin(t) * 0.35);
       }
-      if (!recipe) frame.weight += (t - run.previous) * flow;
+      if (!recipe && !replay) frame.weight += (t - run.previous) * flow;
       run.previous = t;
       run.peak = Math.max(run.peak, flow);
       Object.assign(frame, { flow, seconds, now: run.origin + ms, sample_ms: run.origin + ms });
-      if ((frame.mode && frame.weight >= (frame.target || 36)) || (frame.guide === 6 && t > run.at + 5) ||
-          (ghost && seconds > ghost.start_s + ghost.weights_dg.length) || t >= 600) finish();
+      if ((frame.mode && frame.weight >= (frame.target || 36)) || (frame.guide === 6 && t > frame.drainAt + 5) ||
+          (replay ? ms > replay.samples.at(-1).timer_elapsed_ms : ghost && seconds > ghost.start_s + ghost.weights_dg.length) || t >= 600) finish();
       if (run && run.nextMs <= elapsedMs) {
         if (!ms || frame.phase !== phase) onFrame({ ...frame });
         else if (frame.trun) recordSample({ ...frame, shot_id: frame.id });
@@ -91,11 +120,11 @@ function simulator(onFrame, onState, targetFlow, recordSample = onFrame) {
         const mode = data[0];
         if (mode) config = null;
         const origin = Math.floor(performance.now());
-        run = { nextMs: 0, origin, previous: 0, peak: 0, index: 0, at: 0, poured: 0 };
+        run = { nextMs: 0, origin, previous: 0, peak: 0, cursor: 0, replay: mode ? null : simulatorReplay(getBrew(),interval) };
         Object.assign(frame, { mode, origin_ms: origin, timer_start_ms: mode ? null : 0, first_drop_ms: null,
           trun: mode ? 0 : 1, phase: mode ? 1 : 2, id: ++counter, guide: 0, weight: 0, result: null, step: 0,
           next: 0, remaining: 0, pace: -1,
-          dose_g: mode ? frame.espresso : config?.recipe ? config.recipe.dose_dg / 10 : frame.pour,
+          dose_g: mode ? frame.espresso : config?.recipe ? config.recipe.dose_dg / 10 : run.replay?.dose_g || frame.pour,
           target: mode && frame.enabled ? frame.espresso * frame.ratio : 0 });
       }
       if (op === 4) {

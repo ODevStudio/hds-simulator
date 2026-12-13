@@ -341,6 +341,51 @@ async function dashboard(page, url, type, viewport) {
   }
 }
 
+async function ghostGraph(page, type, el) {
+  const key = await el('#done').evaluate(async (_,type) => {
+    const source = recorder.visible();
+    const recipe = current.recipe;
+    const samples = source.samples.filter(p => p.timer_elapsed_ms <= 70000 ||
+      p.timer_elapsed_ms >= 80000 && p.timer_elapsed_ms <= 112000 || p.timer_elapsed_ms >= 124000)
+      .map(p => ({...p,segment:Number(p.timer_elapsed_ms>=80000)+Number(p.timer_elapsed_ms>=124000)}));
+    const old = {...source,recipe,samples,partial:true};
+    const entry = await historyDb.save(old,'old-sim-'+type,'Sim · '+recipe.name);
+    return entry.key;
+  },type);
+  await el('#done').click();
+  await el('#history').click();
+  await el('#ghost'+key).click();
+  check(await el('#oled').isDisabled(),type+' incomplete Ghost cannot be sent to OLED');
+  await el('#start').click();
+  await el('#stop').waitFor();
+  await page.clock.fastForward(9500);
+  await page.clock.runFor(250);
+  await el('#graph').screenshot({path:path.join(output,type+'-ghost-graph.png')});
+  const replay = await el('#graph').evaluate(async (canvas,key) => {
+    const raw = await historyDb.read(key);
+    const points = current.reference.shot.samples;
+    const expected = [75000,115000].map(t=>drsReferenceWeight(points,t));
+    const context = canvas.getContext('2d');
+    const ink = [75,115].map(t=>{
+      const x = Math.round(35+(canvas.width-65)*t/(points.at(-1).timer_elapsed_ms/1000));
+      const y = Math.round(14+(canvas.height-38)*(1-(t===75?125:225)/260));
+      return context.getImageData(x-8,y-6,16,12).data.some((v,i,p)=>i%4===1 && v>p[i-1]+60 && p[i+2]>100);
+    });
+    const changed = {...raw,samples:raw.samples.map((p,i)=>i===1?{...p,weight_g:p.weight_g+0.1}:p)};
+    const rejected = simulatorReplay({reference:{...reference,shot:changed}},100) === null;
+    return {expected,ink,rejected,partial:raw.partial,missing:drsReferenceWeight(raw.samples,75000)};
+  },key);
+  check(replay.partial && replay.missing === null && replay.rejected,type+' original gaps retained, modified trace not inferred');
+  check(replay.expected[0]===125 && replay.expected[1]===225 && replay.ink.every(Boolean),type+' both dashed Ghost pours restored');
+  await page.clock.fastForward(65000);
+  check(await el('#graph').evaluate(()=>frame.flow === 5 && frame.weight>120 && frame.weight<130),
+    type+' simulated brew follows Ghost during recovered pour');
+  await page.clock.fastForward(10000);
+  check(await el('#graph').evaluate(()=>frame.flow===0 && frame.weight===150),type+' simulated Ghost pauses between pours');
+  await el('#stop').click();
+  await el('#done').waitFor();
+}
+
 async function delayedGraph(page, url) {
   await page.clock.install();
   for (const type of ['wifi','ble']) {
@@ -366,8 +411,9 @@ async function delayedGraph(page, url) {
     await el('#graph').screenshot({path:path.join(output,type+'-delayed-graph.png')});
     check(!section.partial && !section.lastSegment,type+' delayed simulation has no false disconnects');
     check(section.count===101 && !section.holes,type+' continuous 1:10 to 1:20 graph fill');
-    await el('#stop').click();
+    await page.clock.fastForward(26000);
     await el('#done').waitFor();
+    await ghostGraph(page,type,el);
   }
 }
 
