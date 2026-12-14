@@ -10,10 +10,10 @@ DrsBrewResult drsBrewResult{};
 DrsShotTiming drsShotTiming{};
 DrsGuideGhost drsGuideGhost{};
 DrsBrewStartPhase startPhase;
-bool drsBrewMode, b_extraction, drsContainerEnabled;
+bool drsBrewMode, b_extraction;
 unsigned long t_extraction_first_drop;
 constexpr unsigned long drsEspressoCupTaredAt = 0;
-float drsExtractionWeight, f_flow_rate, f_weight_dose, drsContainerWeight;
+float drsExtractionWeight, f_flow_rate, f_weight_dose;
 int drsGuideBrewChoice;
 struct { bool hasDrink; float targetWeight; } drsBrewCapture;
 
@@ -28,8 +28,6 @@ void drawSofronio() {
   const auto result = data["result"];
   drsBrewMode = (data["mode"] | 0) == 1;
   b_extraction = data["extraction"] | false;
-  drsContainerEnabled = data["subtract"] | false;
-  drsContainerWeight = data["container"] | 0.0f;
   startPhase = static_cast<DrsBrewStartPhase>(std::clamp(data["start"] | 0, 0, 4));
   drsExtractionWeight = f_displayedValue;
   f_flow_rate = data["flow"] | 0.0f;
@@ -61,6 +59,7 @@ void drawSofronio() {
   guide.step = std::clamp(data["step"] | 0, 0, int(guide.count));
   guide.doseDg = data["doseDg"] | 0;
   guide.targetDg = data["targetDg"] | 0;
+  guide.previousTargetDg = std::clamp(data["previousTargetDg"] | 0, 0, int(guide.targetDg));
   guide.remainingMs = readMillis(data["remaining"]);
   guide.reached = data["reached"] | false;
   const float pace = data["pace"] | -1.0f;
@@ -76,6 +75,6 @@ void drawSofronio() {
   const int x = appPromptTextX(scroll, u8g2.getStrWidth(recipe.cue), drsRecipeCueViewport(), simNow);
   u8g2.firstPage();
   do {
-    drawDrsOledPage(simNow, DrsContainerNotice::None, recipe, x);
+    drawDrsOledPage(simNow, recipe, x);
   } while (u8g2.nextPage());
 }

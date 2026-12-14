@@ -23,7 +23,7 @@ assert.equal(renderer.metadata.sourceCommit, metadata.sourceCommit);
 assert.equal(renderer.metadata.u8g2Version, '2.36.18');
 assert.deepEqual(renderer.metadata.simulatorCorrections, metadata.simulatorCorrections);
 assert.deepEqual(metadata.simulatorCorrections, ['usb-charging-icon-uses-actual-charging-state', 'demo-menu-four-row-button-sidebar',
-  'demo-button-feedback-side-lines', 'demo-menu-xor-corner-icons', 'demo-battery-info-compact-labels']);
+  'demo-button-feedback-side-lines', 'demo-menu-xor-corner-icons', 'demo-battery-info-compact-labels', 'demo-sofronio-drs']);
 
 const base = {
   screen: 'weighing', now: 2000, weight: 0, timerMs: 0,
@@ -43,6 +43,26 @@ const add = (snapshot) => {
 for (const screen of ['boot', 'setup', 'weighing', 'main', 'scale', 'connections', 'display',
   'power', 'info', 'status', 'about', 'wifiStatus', 'batteryInfo', 'logo', 'logoSample', 'charging', 'off']) {
   add({ screen });
+}
+for (const mode of [0, 1]) {
+  const scale = { screen: 'sofronio', weight: 118, drs: { mode } };
+  const legacy = { ...scale, drs: { mode, subtract: true, container: 100 } };
+  add(scale);
+  add(legacy);
+  const frame = renderer.render({ ...base, ...scale });
+  assert.deepEqual(renderer.render({ ...base, ...legacy }), frame, 'Ignore old container settings');
+  assert.notDeepEqual(renderer.render({ ...base, ...scale, weight: 18 }), frame, 'Show the full weight');
+}
+for (const [weight, fraction] of [[199.9, 0], [200, 0], [212, 0.24], [225, 0.5]]) {
+  const pour = { screen: 'sofronio', weight, timerMs: 112000, drs: {
+    extraction: true, guide: 4, step: 9, count: 9, remaining: 8000, previousTargetDg: 2000, targetDg: 2500
+  } };
+  add(pour);
+  const frame = renderer.render({ ...base, ...pour });
+  const row = y => frame.subarray(y * 128 + 4, y * 128 + 94);
+  const width = row(57).indexOf(0);
+  assert.ok(width >= 80, 'Missing pour track');
+  assert.equal(row(55).indexOf(0), Math.round(fraction * width), 'Progress within the 200-250 g pour');
 }
 for (const batteryPercent of [0, 90, 100]) {
   add({ screen: 'batteryInfo', icons: { ...base.icons, batteryPercent }, info: { ...base.info, batteryHealth: 94 } });

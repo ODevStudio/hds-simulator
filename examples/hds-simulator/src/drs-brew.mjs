@@ -101,8 +101,8 @@ try { setTheme(localStorage.getItem('drs-dark') !== 'false'); } catch { setTheme
 
 click('settings', settings);
 
-function startButtons() {
-  const load = mode === 'Recipes' || mode === 'Ghost' ? action('send','upload','Load on scale') : '';
+function startButtons(loadable = false) {
+  const load = loadable ? action('send','upload','Load on scale') : '';
   return `<div class="actions">${load}<button id="tare">${icon('scale')}Tare</button>${action('start','play','Start brew',true)}</div>`;
 }
 
@@ -114,18 +114,20 @@ function bindStart(recipe) {
     if ($('targets') && !$('targets').reportValidity()) return;
     if ($('paceSeconds') && !$('paceSeconds').reportValidity()) return;
     const token = connection;
+    const picker = $('pourRecipe');
     const button = $(start ? 'start' : 'send');
     const before = button.innerHTML;
     const config = recipe ? { version: 2, mode: 'recipe', recipe: drsRecipeForScale(recipe) } :
       mode === 'Ghost' && $('oled').checked ? drsGhostPacket(reference.shot, reference.entry.name) : { version: 2, mode: 'free' };
     if (!config) throw new Error('OLED Ghost needs a complete pour-over trace.');
     busy = button.disabled = true;
+    if (picker) picker.disabled = true;
     if (start) button.textContent = 'Preparing…';
     try {
       if (mode !== 'Espresso') await transport.send(10, config);
       if (token !== connection || !button.isConnected || live) return;
       if (!start) return notify(simulation ? 'Loaded in simulator.' : 'Loaded on scale.');
-      selected = { mode, recipe, reference: mode === 'Ghost' ? reference : null,
+      selected = { mode: recipe ? 'Recipes' : mode, recipe, reference: mode === 'Ghost' ? reference : null,
         browserTarget: onScale && mode === 'Espresso' ? leverProfiles[$('lever').value]?.target_g : null,
         paceSeconds: mode === 'Espresso' ? Number($('paceSeconds').value) : null };
       await transport.send(3, [Number(mode === 'Espresso' || selected.reference?.shot.mode === 1)]);
@@ -134,6 +136,7 @@ function bindStart(recipe) {
       throw error;
     } finally {
       busy = button.disabled = false;
+      if (picker) picker.disabled = mode === 'Practice';
       button.innerHTML = before;
     }
   }
@@ -142,11 +145,21 @@ function bindStart(recipe) {
 }
 
 function setup(profile) {
-  const practice = mode === 'Practice', free = mode === 'Pour-over';
   waterTarget = null;
   if (mode === 'Espresso') return espressoSetup(profile);
+  const ghost = mode === 'Ghost';
+  workspace.innerHTML = titleBar(mode, ghost ? action('back','arrow-left','Back to history') :
+    `<button id="practice" aria-pressed="false">${icon('waves')}Practice</button>
+    <select id="pourRecipe" aria-label="Pour-over recipe"><option value="">Manual</option></select>`);
+  showSetup();
+  if (ghost) click('back', () => navigate('History'));
+  else safe(bindPourPicker)();
+}
+
+function showSetup() {
+  const practice = mode === 'Practice', free = mode === 'Pour-over';
   const t = targets[practice ? 'flow' : 'pour'];
-  workspace.innerHTML = titleBar(mode) + `<div class="setup"><div class="scaleDisplay">
+  workspace.insertAdjacentHTML('beforeend', `<div class="setup"><div class="scaleDisplay">
     ${glass(mode === 'Ghost' && reference.shot.mode === 1, 'ready')}
     <small>Scale weight</small><h1 id="gross"></h1><h2 id="goal"></h2></div><div>
     ${free || practice ? `<form id="targets" class="fields">${practice ?
@@ -155,7 +168,7 @@ function setup(profile) {
       number('margin','Tolerance (g)',t.below,0,100)}</form>` :
       `<h2>${esc(reference.entry.name || 'Reference')}</h2><p>${summary(reference.entry)}</p>
       <label class="spread">OLED Ghost<input type="checkbox" id="oled" ${drsGhostPacket(reference.shot, '') ? 'checked' : 'disabled'}></label>`}
-    ${startButtons()}</div></div>`;
+    ${startButtons(mode === 'Ghost')}</div></div>`);
   if ($('targets')) {
     $('targets').onsubmit = e => e.preventDefault();
     $('targets').oninput = safe(event => {
@@ -226,17 +239,16 @@ async function deleteAllBrews(rows) {
 
 async function historyView() {
   const rows = await historyDb.list();
-  if (live || !['History','Ghost'].includes(mode)) return;
+  if (live || mode !== 'History') return;
   if (reference && !rows.some(entry => entry.key === reference.entry.key)) reference = null;
-  const history = mode === 'History';
-  const clear = history ? `<button id="deleteAll" ${rows.length ? '' : 'disabled'}>${icon('trash-2')}Delete all</button>` : '';
+  const clear = `<button id="deleteAll" ${rows.length ? '' : 'disabled'}>${icon('trash-2')}Delete all</button>`;
   workspace.innerHTML = titleBar(mode, clear + action('load','upload','Import trace',true)) +
     (rows.length ? rows.map(e => `<div class="spread entry"><button data-open="${e.key}">
       <b>${esc(brewName(e))}</b><span>${summary(e)}</span></button>
       <div class="tools" role="group" aria-label="${esc(brewName(e))}">
-      ${history ? action('delete' + e.key,'trash-2','Delete brew') + action('export' + e.key,'download','Export trace') : ''}
+      ${action('delete' + e.key,'trash-2','Delete brew')}${action('export' + e.key,'download','Export trace')}
       ${action('ghost' + e.key,'layers','Use Ghost')}</div></div>`).join('') : '<p>No recorded brews yet.</p>');
-  if (history) click('deleteAll', () => deleteAllBrews(rows));
+  click('deleteAll', () => deleteAllBrews(rows));
   click('load', () => importFile('.csv,.json', drsTraceFileLimit, async text => {
     const { shot, traceId, name } = readDrsTraceFile(text);
     await historyDb.save(shot, traceId, name);
@@ -244,25 +256,28 @@ async function historyView() {
   }));
   for (const entry of rows) {
     const use = async () => {
-      reference = { entry, shot: await historyDb.read(entry.key) };
+      const shot = await historyDb.read(entry.key);
+      if (live || mode !== 'History') return;
       $('dialog').close();
-      navigate('Ghost', {useGhost:true});
+      if (!shot) return historyView();
+      reference = { entry, shot };
+      navigate('Ghost');
     };
     click('ghost' + entry.key, use);
-    if (history) {
-      click('delete' + entry.key, () => deleteBrew(entry));
-      click('export' + entry.key, async event => {
-        const button = event.currentTarget;
-        const shot = await historyDb.read(entry.key);
-        if (live || !button.isConnected || $('dialog').open) return;
-        if (!shot) return historyView();
-        modal('Export trace', `<b>${esc(brewName(entry))}</b><p>${summary(entry)}</p>
-          <div class="tools formats" role="group" aria-label="File format">${formats}</div>`);
-        bindExport(shot, entry, true);
-      });
-    }
+    click('delete' + entry.key, () => deleteBrew(entry));
+    click('export' + entry.key, async event => {
+      const button = event.currentTarget;
+      const shot = await historyDb.read(entry.key);
+      if (live || !button.isConnected || $('dialog').open) return;
+      if (!shot) return historyView();
+      modal('Export trace', `<b>${esc(brewName(entry))}</b><p>${summary(entry)}</p>
+        <div class="tools formats" role="group" aria-label="File format">${formats}</div>`);
+      bindExport(shot, entry, true);
+    });
     document.querySelector('[data-open="' + entry.key + '"]').onclick = safe(async () => {
       const shot = await historyDb.read(entry.key);
+      if (live || mode !== 'History') return;
+      if (!shot) return historyView();
       const packet = drsGhostPacket(shot, entry.name);
       modal('Brew details', `<p>${summary(entry)}</p><div class="chart"><canvas id="archive"></canvas></div>
         <form id="rename"><label>Name<input id="newName" maxlength="60" value="${esc(entry.name)}"></label><button>Save</button></form>
@@ -291,25 +306,22 @@ async function historyView() {
 }
 
 function nav() {
-  $('history').setAttribute('aria-pressed', mode === 'History');
-  $('brew').setAttribute('aria-pressed', mode !== 'History');
-  $('modes').hidden = mode === 'History';
-  $('modes').querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', button.textContent === mode));
+  const tab = mode === 'Ghost' ? 'History' : mode === 'Practice' ? 'Pour-over' : mode;
+  for (const button of $('modes').children) button.setAttribute('aria-pressed', button.textContent === tab);
 }
-function navigate(next, {useGhost = false, profile} = {}) {
+function navigate(next, {profile} = {}) {
   mode = next;
   nav();
   workspace.innerHTML = '';
   if (next === 'Recipes') return safe(library)();
-  if (next === 'History' || (next === 'Ghost' && !useGhost)) return safe(historyView)();
+  if (next === 'History') return safe(historyView)();
   setup(profile);
 }
-for (const [name, symbol] of Object.entries({ Recipes: 'book-open', Espresso: 'coffee', 'Pour-over': 'droplet', Practice: 'waves', Ghost: 'layers' })) {
+for (const [name, symbol] of Object.entries({ Recipes: 'book-open', Espresso: 'coffee', 'Pour-over': 'droplet', History: 'history' })) {
   const button = document.createElement('button');
+  if (name === 'History') button.id = 'history';
   button.innerHTML = icon(symbol) + name;
   button.onclick = () => navigate(name);
   $('modes').append(button);
 }
-click('history', () => navigate('History'));
-click('brew', () => navigate('Recipes'));
 navigate(mode);

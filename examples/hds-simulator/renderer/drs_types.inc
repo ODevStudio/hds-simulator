@@ -60,8 +60,6 @@ constexpr float HDS_DRS_TARGET_WARNING_G = 2.0f;
 
 enum class DrsTargetState { None, Near, Reached };
 
-enum class DrsContainerNotice { None, Capture, Saved, SaveFailed };
-
 enum class DrsBrewStartPhase : uint8_t { Idle, Taring, AwaitingWater, AwaitingDrop, TareFailed };
 enum class DrsGuideDisplayPhase : uint8_t { None, Setup, Taring, Ready, Pour, Wait, Drawdown, Finished, TareFailed, AwaitingWater };
 enum class DrsGuidePaceState : uint8_t { None, Below, InRange, Above };
@@ -78,6 +76,7 @@ struct DrsGuideSnapshot {
   uint16_t paceRateDg;
   int16_t paceDg;
   DrsGuidePaceState paceState;
+  uint16_t previousTargetDg;
   uint32_t remainingMs;
   bool reached;
   bool overshot;

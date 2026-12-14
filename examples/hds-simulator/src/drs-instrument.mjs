@@ -20,7 +20,6 @@ function receive(f) {
   }
   frame = f;
   updateSetup();
-  updateContainer();
   const key = identity + ':' + f.id;
   const running = f.phase === 1 || f.phase === 2 || (f.start > 0 && f.start < 4);
   if (running && f.sample_ms != null) interruptedKey = null;
@@ -84,8 +83,9 @@ function showInstrument(show) {
 function leave() {
   showInstrument(false);
   selected = null;
+  if ($('pourRecipe')) return updateSetup();
   if (current?.recipe && mode === 'Recipes') prepare(current.recipe);
-  else navigate(mode, {useGhost:!!reference});
+  else navigate(mode);
 }
 
 function renderFrame(f) {
@@ -123,8 +123,9 @@ function renderFrame(f) {
     f.step ? f.step + '/' + (recipe?.steps.length || f.count) + ' · ' + cue :
     practice ? 'Hold ' + targets.flow.target + ' g/s' : f.first_drop_ms != null ?
       'First drop · ' + (f.first_drop_ms / 1000).toFixed(1) + ' s' : state;
+  const showRatio = f.dose_g && (!f.mode || f.first_drop_ms != null || done);
   $('countdown').textContent = !done && f.guide && f.remaining ? clock(Math.ceil(f.remaining / 1000)) :
-    f.dose_g ? '1:' + (weight / f.dose_g).toFixed(2) : '';
+    showRatio ? '1:' + (weight / f.dose_g).toFixed(2) : '';
   const next = f.guide && (f.next || recipe?.steps.slice(f.step).find(s => s.target_dg)?.target_dg / 10);
   $('next').textContent = done ? 'Peak ' + f.result.peak_flow_g_s.toFixed(1) + ' g/s' :
     next ? 'Next ' + next + ' g' : f.over ? 'Over target' : f.reached ? 'Reached' : '';

@@ -334,6 +334,27 @@ async function dashboard(page, url, type, viewport) {
     await el('#history').click();
     await el('.entry').nth(1).waitFor();
     check((await el('.entry').first().innerText()).includes('Sim'),label+' simulator history');
+    check((await el('#modes button').allTextContents()).join(',') === 'Recipes,Espresso,Pour-over,History',label+' single navigation row');
+    await el('#settings').click();
+    check(!await el('#capture,#subtract,#mass').count(),label+' no container controls');
+    await el('#close').click();
+    await app.getByRole('button',{name:'Pour-over',exact:true}).click();
+    const picker = app.getByRole('combobox',{name:'Pour-over recipe'});
+    check(await picker.inputValue() === '' && await picker.locator('option').count() === 16,label+' Manual and 15 pour-over recipes');
+    await picker.selectOption({label:'Hoffmann 1-Cup'});
+    await el('#practice').click();
+    check(await picker.isDisabled() && await el('#goalValue').isVisible(),label+' practice instead of recipe');
+    await el('#practice').click();
+    check(await el('.preparation li').count() === 9,label+' quick recipe preview');
+    check(await el('body').evaluate(body=>body.scrollWidth <= body.clientWidth),label+' quick recipe fits');
+    await capture('pour-picker');
+    await el('#start').click();
+    await el('#stop').waitFor();
+    check(await el('#runTitle').textContent() === 'Hoffmann 1-Cup' && await el('#sequence li').count() === 9,label+' quick recipe guidance');
+    await el('#stop').click();
+    await el('#done').click();
+    await picker.selectOption('');
+    check(await el('#targets').isVisible() && !await el('#send').count(),label+' return to manual pour');
   } catch (error) {
     console.error(label,errors);
     await capture('failed');

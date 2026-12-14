@@ -28,7 +28,7 @@ function section(source, first, last) {
 }
 
 const shared = ['recording','history','trace-file','recipes','ghost','drs-targets','flow-practice'];
-const common = ['motion','library','espresso','instrument','brew'];
+const common = ['profiles','motion','library','espresso','instrument','brew'];
 for (const name of [...shared, ...common]) {
   const script = await read(wifi, name+'.js');
   assert.equal(script, await read(shared.includes(name) ? join(plugin,'assets') : external, name+'.js'));
@@ -37,8 +37,7 @@ for (const name of [...shared, ...common]) {
     "['hoffmann.webp', 'kasuya.webp', 'howell.webp'].map(file => typeof demoPhotos === 'undefined' ? null : demoPhotos[file]);") : code);
 }
 await emit('simulator',await read(external,'simulator.js'));
-await emit('profiles',await read(wifi,'profiles.js'));
-await emit('wifi-settings',section(await read(wifi,'controls.js'),'function updateContainer()')
+await emit('wifi-settings',section(await read(wifi,'controls.js'),'function saveScaleSetting(')
   .replaceAll('on the scale','in the simulator').replaceAll('on scale.','in simulator.'));
 await emit('ble-settings',section(await read(external,'bluetooth.js'),'function saveScaleSetting('));
 
@@ -66,7 +65,7 @@ for (const [type,root] of [['wifi',wifi], ['ble',external]]) {
   }
   await emit(type+'-collection',collection);
   const files = [type+'-styles', ...shared, 'simulator', type+'-settings',
-    ...(radio ? ['media'] : ['profiles']), type+'-collection', 'bridge', ...common];
+    ...(radio ? ['media'] : []), type+'-collection', 'bridge', ...common];
   const header = (await read(root,'index.html')).split('<script')[0].replace(/<link rel="stylesheet".*?>/g,'');
   const html = header + icons + files.map(file => `<script src="src/drs-${file}.mjs"></script>`).join('\n') + '</body></html>';
   await emit(type+'-styles',`const sheet = new CSSStyleSheet();\nsheet.replaceSync(${JSON.stringify(css)});\ndocument.adoptedStyleSheets = [sheet];\n`);

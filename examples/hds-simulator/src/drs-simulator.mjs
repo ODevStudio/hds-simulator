@@ -51,7 +51,7 @@ function simulator(onFrame, onState, targetFlow, recordSample = onFrame, getBrew
   const frame = {
     boot: crypto.getRandomValues(new Uint32Array(1))[0] || 1, now: 0, id: 0, phase: 0, mode: 0, guide: 0,
     weight: 0, flow: 0, start: 0, step: 0, remaining: 0, trun: 0, target: 0, next: 0, seconds: 0,
-    pour: 16, espresso: 18, enabled: true, ratio: 2, capture: 0, container: 0, subtract: false, choice: 0
+    pour: 16, espresso: 18, enabled: true, ratio: 2, choice: 0
   };
 
   function finish() {
@@ -135,8 +135,6 @@ function simulator(onFrame, onState, targetFlow, recordSample = onFrame, getBrew
       if (op === 5) frame.weight = 0;
       if (op === 6) frame[data[0] ? 'espresso' : 'pour'] = (data[1] + data[2] * 256) / 10;
       if (op === 7) Object.assign(frame, { enabled: !!data[0], ratio: data[1] / 10 });
-      if (op === 8 && data[0]) frame.container = 142.5;
-      if (op === 9) frame.subtract = !!data[0];
       tick();
     }
   };

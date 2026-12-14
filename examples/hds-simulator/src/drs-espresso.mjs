@@ -6,10 +6,15 @@ function espressoSetup(profile) {
   const back = profile ? action('back', 'arrow-left', 'Back to recipes') : '';
   workspace.innerHTML = titleBar('Espresso', back + selector) + `<div class="setup espresso">
     <div id="technique"></div>
-    <div class="espressoControls"><small>Scale weight</small><h1 id="gross"></h1>
-      <small>Current settings</small><div id="goal"></div>
-      <div class="actions">${action('doseSettings','settings-2','Espresso settings')}
-        <button id="review">Review &amp; save profile</button></div>
+    <div class="espressoControls">
+      <div class="espressoSummary">
+        <div><small>Scale weight</small><h1 id="gross"></h1>
+          <small>Current settings</small><div id="goal"></div>
+          <div class="actions">${action('doseSettings','settings-2','Espresso settings')}
+            <button id="review">Review &amp; save profile</button></div>
+        </div>
+        <div id="readyCup" class="scaleDisplay"></div>
+      </div>
       <label class="spread pace">Pace from first drop (s)
         <input id="paceSeconds" type="number" min="1" max="600" step="0.5" placeholder="Off"></label>
       ${startButtons()}</div></div>`;
@@ -28,10 +33,12 @@ function previewProfile() {
   const p = leverProfiles[$('lever').value];
   $('paceSeconds').value = p?.pace_s ?? '';
   $('technique').innerHTML = p ? `
-    ${onScale ? recipeArt(p,true) : `<div class="picture"><img src="${esc(p.photo.file)}" alt="${esc(p.photo.subject)}"></div>`}
+    ${recipeArt(p,true)}
     <div class="facts"><span>Dose ${p.settings.espresso} g</span><span>1:${p.settings.ratio}</span><span>Yield ${p.target_g} g</span></div>
     <h2>${esc(p.prep.brewer)}</h2><strong>${esc(p.prep.grind)}</strong>
-    <p>${esc(p.notes)}</p>${sources(p)}` : `<div class="scaleDisplay">${glass(true, 'ready')}</div>`;
+    <p>${esc(p.notes)}</p>${sources(p)}` : '';
+  $('readyCup').innerHTML = p ? '' : glass(true, 'ready');
+  if (p && !onScale) bindPhotos([p]);
   $('doseSettings').innerHTML = icon('settings-2') + (p ? '' : 'Espresso settings');
   $('doseSettings').classList.toggle('primary', !p);
   updateSetup();

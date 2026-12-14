@@ -5,7 +5,8 @@ const collection = new Map(brewCollection.pour_over.map(entry =>
   [readDrsRecipeFile(JSON.stringify(entry.document)), entry]));
 const leverProfiles = brewCollection.espresso;
 const isEspresso = r => leverProfiles.includes(r);
-const defaults = [...presets, ...collection.keys(), ...leverProfiles];
+const pourRecipes = [...presets, ...collection.keys()];
+const defaults = [...pourRecipes, ...leverProfiles];
 const recipeKey = r => defaults.includes(r) ? r : 'saved:' + r.name;
 
 function sources(entry) {
@@ -56,19 +57,39 @@ async function shrink(file) {
     reject(new Error('Photo could not be resized.')), 'image/jpeg', 0.84));
 }
 
+function showPhoto(art, recipe) {
+  const plot = art.querySelector('.plot');
+  const axis = plot.querySelector('.axis');
+  art.classList.add('hasPhoto');
+  plot.remove();
+  if (art.classList.contains('detail')) {
+    const trace = plot.querySelector('.trace');
+    if (isEspresso(recipe)) axis.lastElementChild.remove();
+    else axis.remove();
+    if (trace.childElementCount) {
+      trace.classList.add(coverFor(recipe).color);
+      art.parentElement.querySelector('.facts').append(trace);
+    }
+    return;
+  }
+  if (isEspresso(recipe) && !recipe.pace_s) axis.firstElementChild.remove();
+  for (const label of axis.children) label.prepend(' \u00b7 ');
+  art.closest('.recipe').querySelector('.caption small').append(axis);
+}
+
 function bindPhotos(recipes) {
-  document.querySelectorAll('[data-photo]').forEach(async image => {
+  workspace.querySelectorAll('[data-photo]').forEach(async image => {
     const recipe = recipes[+image.dataset.photo];
     const entry = isEspresso(recipe) ? recipe : collection.get(recipe);
-    const asset = entry?.photo.file || photos[presets.indexOf(recipe)];
-    if (asset) image.src = asset;
-    else {
-      const file = await photo(recipe.name).catch(() => null);
-      if (file && image.isConnected) {
-        image.onload = image.onerror = () => URL.revokeObjectURL(image.src);
-        image.src = URL.createObjectURL(file);
-      }
-    }
+    const asset = entry?.photo?.file || photos[presets.indexOf(recipe)];
+    const file = defaults.includes(recipe) ? null : await photo(recipe.name).catch(() => null);
+    if (!image.isConnected || (!asset && !file)) return;
+    const url = asset || URL.createObjectURL(file);
+    image.onload = image.onerror = event => {
+      if (file) URL.revokeObjectURL(url);
+      if (event.type === 'load' && image.isConnected) showPhoto(image.closest('.art'), recipe);
+    };
+    image.src = url;
   });
 }
 
@@ -106,15 +127,6 @@ function recipePlan(r) {
   return drsBuildRecipePlan({ ...r, steps: r.steps.map(s => ({ ...s, pace_s: drsRecipeStepPace(s) })) });
 }
 
-function timeline(r) {
-  const plan = recipePlan(r);
-  const points = plan?.weight || r.steps.map((s, i) => [i + 1, Math.max(...r.steps.slice(0, i + 1).map(step => step.target_dg)) / 10]);
-  const path = points.map(([t, w]) => [t * 320 / (plan?.durationMs || points.length), 50 - w * 46 / water(r)]);
-  return `<svg class="profile" viewBox="0 0 320 54" preserveAspectRatio="none" aria-label="Recipe weight plan">
-    <polygon points="0,54 ${path.join(' ')} 320,54"/>
-    <polyline pathLength="1" points="${path.join(' ')}"/>${path.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.8"/>`).join('')}</svg>`;
-}
-
 function stepsList(r) {
   return r.steps.map((s, i) => `<li><span>${i + 1}</span><b>${esc(s.cue || (s.target_dg ? 'Pour' : 'Wait'))}</b>
     <span>${s.target_dg ? s.target_dg / 10 + ' g' : ''}</span><span>${s.seconds ? clock(s.seconds) : 'Auto'}</span></li>`).join('');
@@ -135,17 +147,48 @@ function recipeCaption(r) {
   return (defaults.includes(r) ? '' : 'Mine · ') + pours(r) + ' · 1:' + (water(r) / recipeDose(r)).toFixed(1);
 }
 
+function recipeGroup(recipes, name, matches) {
+  const options = recipes.map((r,i) => matches(r) ?
+    `<option value="${i}">${esc(r.name)}${defaults.includes(r) ? '' : ' · Mine'}</option>` : '').join('');
+  return options ? `<optgroup label="${esc(name)}">${options}</optgroup>` : '';
+}
+
+async function bindPourPicker() {
+  const picker = $('pourRecipe');
+  const manual = workspace.querySelector('.setup');
+  const recipes = [...pourRecipes];
+  for (const brewer of new Set(recipes.map(brewerName))) {
+    picker.insertAdjacentHTML('beforeend', recipeGroup(recipes, brewer, r => brewerName(r) === brewer));
+  }
+  function showPour() {
+    workspace.querySelector('.setup, .preparation').remove();
+    if (mode === 'Practice') return showSetup();
+    if (picker.value !== '') return showPreparation(recipes[picker.value]);
+    workspace.append(manual);
+    updateSetup();
+  }
+  picker.onchange = showPour;
+  click('practice', () => {
+    if (busy) return;
+    const active = mode !== 'Practice';
+    mode = active ? 'Practice' : 'Pour-over';
+    $('practice').setAttribute('aria-pressed', active);
+    picker.disabled = active;
+    showPour();
+  });
+  const saved = await drsBrowserRecipes.read();
+  if (!picker.isConnected || !saved.length) return;
+  recipes.push(...saved);
+  picker.insertAdjacentHTML('beforeend', recipeGroup(recipes, 'My recipes', r => !defaults.includes(r)));
+}
+
 function showRecipes(recipes) {
   $('filter').setAttribute('aria-pressed', Object.values(recipeFilters).some(Boolean));
-  function group(name, matches) {
-    const options = recipes.map((r,i) => matches(r) ?
-      `<option value="${i}">${esc(r.name)}${defaults.includes(r) ? '' : ' · Mine'}</option>` : '').join('');
-    return options ? `<optgroup label="${name}">${options}</optgroup>` : '';
-  }
+  const group = (name, matches) => recipeGroup(recipes, name, matches);
   $('shelf').innerHTML = `<div class="deck" role="region" aria-roledescription="carousel" aria-label="Recipes">
       <div id="covers">${recipes.map((r, i) =>
         `<button class="recipe" aria-label="${esc(r.name)}${defaults.includes(r) ? '' : ' · Mine'}" data-i="${i}">
-          ${onScale ? recipeArt(r) : `<span class="picture">${icon('funnel')}<img draggable="false" alt="" data-photo="${i}"></span>`}
+          ${recipeArt(r, false, i)}
           <span class="caption"><small>${recipeCaption(r)}</small>
           <strong>${esc(r.name)}</strong></span></button>`).join('')}</div>
       <div class="paging">${action('prev','arrow-left','Previous recipe')}
@@ -161,16 +204,45 @@ function showRecipes(recipes) {
   $('prev').disabled = $('nextRecipe').disabled = recipes.length === 1;
 }
 
+const recipeAmount = r => isEspresso(r) ? r.target_g : water(r);
+
 function matchingRecipes(recipes, {method, brewer, dose, amount}) {
-  return recipes.filter(r => {
-    if (method && method !== (isEspresso(r) ? 'espresso' : 'pour')) return false;
-    if (brewer && brewer !== brewerName(r)) return false;
-    if (dose && Number(dose) !== recipeDose(r)) return false;
-    if (!amount) return true;
-    if (isEspresso(r)) return amount === String(r.target_g);
-    const grams = water(r);
-    return amount === (grams <= 250 ? 'small' : grams <= 400 ? 'medium' : 'large');
-  });
+  const within = (value, range) => !range || (value >= range[0] && value <= range[1]);
+  return recipes.filter(r =>
+    (!method || method === (isEspresso(r) ? 'espresso' : 'pour')) &&
+    (!brewer || brewer === brewerName(r)) &&
+    within(recipeDose(r), dose) && within(recipeAmount(r), amount));
+}
+
+function weightRange(id, label, values, previous, preview) {
+  const weights = [...new Set(values)].sort((a,b) => a-b);
+  const last = weights.length - 1;
+  const field = $(id);
+  field.innerHTML = `<div class="spread"><span id="${id}Label">${label}</span><b></b></div>
+    <div class="rangeTrack">
+      <input type="range" min="0" max="${last}" aria-label="Minimum ${label.toLowerCase()}">
+      <input type="range" min="0" max="${last}" aria-label="Maximum ${label.toLowerCase()}">
+    </div>`;
+  const [low, high] = field.querySelectorAll('input');
+  const matches = weights.filter(g => previous && g >= previous[0] && g <= previous[1]);
+  low.value = matches.length ? weights.indexOf(matches[0]) : 0;
+  high.value = matches.length ? weights.indexOf(matches.at(-1)) : last;
+  low.disabled = high.disabled = !last;
+  function update() {
+    const min = low.valueAsNumber, max = high.valueAsNumber;
+    field.style.setProperty('--low',last ? min / last : 0);
+    field.style.setProperty('--high',last ? max / last : 1);
+    low.setAttribute('aria-valuetext',weights[min] + ' g');
+    high.setAttribute('aria-valuetext',weights[max] + ' g');
+    field.querySelector('b').textContent = (min === max ? weights[min] : weights[min] + ' \u2013 ' + weights[max]) + ' g';
+  }
+  field.oninput = event => {
+    if (low.valueAsNumber > high.valueAsNumber) event.target.value = event.target === low ? high.value : low.value;
+    update();
+    preview();
+  };
+  update();
+  return () => low.valueAsNumber === 0 && high.valueAsNumber === last ? null : [weights[low.value],weights[high.value]];
 }
 
 function filterRecipes(recipes) {
@@ -181,38 +253,28 @@ function filterRecipes(recipes) {
       <label><input type="radio" name="method" value="espresso">Espresso</label>
     </div>
     <label>Brewer<select id="byBrewer"></select></label>
-    <label>Coffee dose<select id="byDose"></select></label>
-    <label><span id="amountLabel"></span><select id="byWater"></select></label>
+    <div id="byDose" class="weightRange" role="group" aria-labelledby="byDoseLabel"></div>
+    <div id="byWater" class="weightRange" role="group" aria-labelledby="byWaterLabel"></div>
     <div class="spread">${action('resetFilters','rotate-ccw','Clear filters')}
       <button class="primary" id="applyFilters" aria-live="polite"></button></div></div>`);
   const methods = $('methods').querySelectorAll('input');
   for (const input of methods) input.checked = input.value === (recipeFilters.method || '');
-  const selection = () => ({
-    method: $('methods').querySelector(':checked').value,
-    brewer: $('byBrewer').value, dose: $('byDose').value, amount: $('byWater').value
-  });
-  function options(id, label, html, value) {
-    const select = $(id);
-    select.innerHTML = `<option value="">${label}</option>` + html;
-    select.value = value || '';
-    if (select.selectedIndex < 0) select.selectedIndex = 0;
-  }
-  const weights = values => [...new Set(values)].sort((a,b) => a-b)
-    .map(g => `<option value="${g}">${g} g</option>`).join('');
+  const method = () => $('methods').querySelector(':checked').value;
+  const brewer = $('byBrewer');
+  let dose, amount;
+  const selection = () => ({method:method(), brewer:brewer.value, dose:dose(), amount:amount()});
   function refresh(previous) {
-    const { method } = selection();
-    const candidates = matchingRecipes(recipes, {method});
+    const candidates = matchingRecipes(recipes, {method:method()});
     const brewers = [...new Set(candidates.map(brewerName))].sort();
-    options('byBrewer', 'All brewers', brewers.map(name => '<option>' + esc(name) + '</option>').join(''), previous.brewer);
-    const available = matchingRecipes(candidates, {brewer:$('byBrewer').value});
-    options('byDose', 'Any dose', weights(available.map(recipeDose)), previous.dose);
-    const shots = available.filter(isEspresso);
-    const hasWater = shots.length < available.length;
-    $('amountLabel').textContent = !hasWater ? 'Espresso yield' : shots.length ? 'Hot water or yield' : 'Hot water';
-    const waterOptions = `<optgroup label="Hot water"><option value="small">Up to 250 g</option>
-      <option value="medium">Over 250 to 400 g</option><option value="large">Over 400 g</option></optgroup>`;
-    const yields = '<optgroup label="Espresso yield">' + weights(shots.map(r => r.target_g)) + '</optgroup>';
-    options('byWater', 'Any amount', (hasWater ? waterOptions : '') + (shots.length ? yields : ''), previous.amount);
+    brewer.innerHTML = '<option value="">All brewers</option>' +
+      brewers.map(name => '<option>' + esc(name) + '</option>').join('');
+    brewer.value = brewers.includes(previous.brewer) ? previous.brewer : '';
+    const available = matchingRecipes(candidates, {brewer:brewer.value});
+    const shots = available.filter(isEspresso).length;
+    const label = !shots ? 'Hot water' : shots === available.length ? 'Espresso yield' : 'Hot water or yield';
+    dose = weightRange('byDose', 'Coffee dose', available.map(recipeDose), previous.dose, preview);
+    amount = weightRange('byWater', label, available.map(recipeAmount), previous.amount, preview);
+    preview();
   }
   function preview() {
     const count = matchingRecipes(recipes, selection()).length;
@@ -224,14 +286,10 @@ function filterRecipes(recipes) {
     $('dialog').close();
     showRecipes(matchingRecipes(recipes, filters));
   }
-  $('filters').onchange = event => {
-    if (event.target.name === 'method' || event.target.id === 'byBrewer') refresh(selection());
-    preview();
-  };
+  $('methods').onchange = brewer.onchange = () => refresh(selection());
   click('applyFilters', () => apply(selection()));
   click('resetFilters', () => apply({}));
   refresh(recipeFilters);
-  preview();
 }
 
 async function library() {
@@ -256,26 +314,31 @@ function prepare(r) {
   selectedKey = recipeKey(r);
   if (isEspresso(r)) return navigate('Espresso', {profile:r});
   const preset = defaults.includes(r);
-  const entry = collection.get(r);
   workspace.innerHTML = titleBar(esc(r.name), action('back', 'arrow-left', 'Recipes') +
     action('edit', preset ? 'copy' : 'pencil', preset ? 'Edit a copy' : 'Edit recipe') +
-    action('export', 'download', 'Export recipe') + (preset ? '' : action('remove', 'trash-2', 'Delete recipe'))) +
-    `<div class="preparation"><div>${onScale ? recipeArt(r, true) : `<div class="picture"><img alt="${esc(entry?.photo.subject || '')}" data-photo="0"></div>`}${facts(r)}
-      <p>${esc(Object.values(r.prep || {}).join(' / '))}${r.prep?.temperature_c ? ' °C' : ''}</p>
-      <p>${esc(r.notes || '')}</p>${entry ? sources(entry) : ''}</div><div>
-      ${entry?.ice_g ? `<strong class="ice">${entry.ice_g} g ice before tare · ${water(r)} g hot water</strong>` : ''}
-      ${presets.includes(r) ? '' : '<div class="customNotice">Load or Start replaces the scale’s only Custom recipe.</div>'}
-      ${startButtons()}${onScale ? '' : timeline(r)}<ol>${stepsList(r)}</ol></div></div>`;
-  if (!onScale) bindPhotos([r]);
+    action('export', 'download', 'Export recipe') + (preset ? '' : action('remove', 'trash-2', 'Delete recipe')));
+  showPreparation(r);
   click('back', library);
-  click('edit', () => editor(preset ? { ...r, name: '' } : r, preset ? null : r));
+  click('edit', () => editor(preset ? { ...r, name: '', cover:coverFor(r) } : r, preset ? null : r));
   click('export', () => download(r.name + '.json', encodeDrsRecipeFile(r)));
   if (!preset) click('remove', async () => {
     if (!await askDelete('Delete recipe?', r.name + ' will be permanently removed from this browser.', 'Delete recipe')) return;
     await drsBrowserRecipes.update(items => items.filter(item => item.name !== r.name));
-    if (!onScale) await photo(r.name, null);
+    await photo(r.name, null);
     await library();
   });
+}
+
+function showPreparation(r) {
+  const entry = collection.get(r);
+  workspace.insertAdjacentHTML('beforeend',
+    `<div class="preparation"><div>${recipeArt(r, true)}${facts(r)}
+      <p>${esc(Object.values(r.prep || {}).join(' / '))}${r.prep?.temperature_c ? ' °C' : ''}</p>
+      <p>${esc(r.notes || '')}</p>${entry ? sources(entry) : ''}</div><div>
+      ${entry?.ice_g ? `<strong class="ice">${entry.ice_g} g ice before tare · ${water(r)} g hot water</strong>` : ''}
+      ${presets.includes(r) ? '' : '<div class="customNotice">Load or Start replaces the scale’s only Custom recipe.</div>'}
+      ${startButtons(true)}<ol>${stepsList(r)}</ol></div></div>`);
+  if (!onScale) bindPhotos([r]);
   bindStart(r);
 }
 
@@ -286,8 +349,8 @@ function editor(r, original) {
     ${number('dose', 'Coffee (g)', r.dose_dg / 10, 0.1, 300)}
     <label>Brewer<input id="brewer" maxlength="80" value="${esc(r.prep?.brewer || '')}"></label>
     <label>Grind<input id="grind" maxlength="80" value="${esc(r.prep?.grind || '')}"></label>
-    <label>Water (°C)<input id="temp" type="number" step=".1" min=".1" max="100" value="${r.prep?.temperature_c ?? ''}"></label>
-    ${onScale ? '' : '<label>Local photo<input id="photo" type="file" accept="image/*"></label>'}</div>
+    <label>Water (°C)<input id="temp" type="number" step=".1" min=".1" max="100" value="${r.prep?.temperature_c ?? ''}"></label></div>
+    ${coverPicker(r)}
     <label>Notes<textarea id="notes" maxlength="1000">${esc(r.notes || '')}</textarea></label>
     <h2>Steps</h2><div id="rows"></div><div class="spread">${action('add','plus','Add step',true)}
     <button class="primary">Save recipe</button></div></form>`;
@@ -313,6 +376,7 @@ function editor(r, original) {
     row.querySelector('button').onclick = () => row.remove();
     $('rows').append(row);
   }
+  const cover = bindCoverPicker(r);
   r.steps.forEach(add);
   click('back', library);
   click('add', () => add());
@@ -323,10 +387,11 @@ function editor(r, original) {
       return { target_dg: Math.round(+target.value * 10), seconds: +duration.value, pace_s: +pace.value, cue: cue.value };
     });
     const recipe = validateDrsRecipe({ name: $('name').value, dose_dg: Math.round(+$('dose').value * 10),
-      notes: $('notes').value, prep: { brewer: $('brewer').value, grind: $('grind').value,
+      cover:cover(), notes: $('notes').value, prep: { brewer: $('brewer').value, grind: $('grind').value,
         temperature_c: $('temp').value ? +$('temp').value : undefined }, timing: drsRecipeTiming(steps), steps });
     const file = $('photo')?.files[0];
-    const blob = file ? await shrink(file) : !onScale && original && await photo(original.name);
+    const renamed = original && original.name !== recipe.name;
+    const blob = file ? await shrink(file) : renamed && await photo(original.name);
     await drsBrowserRecipes.update(items => {
       const list = items.filter(item => item.name !== original?.name);
       if (list.some(item => item.name === recipe.name)) throw new Error('Choose a different name.');
@@ -335,7 +400,7 @@ function editor(r, original) {
       return [...list, recipe];
     });
     if (blob) await photo(recipe.name, blob);
-    if (!onScale && original && original.name !== recipe.name) await photo(original.name, null);
+    if (renamed) await photo(original.name, null);
     recipeFilters = {};
     prepare(recipe);
   });

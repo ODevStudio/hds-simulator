@@ -30,6 +30,7 @@ function updateOled(f) {
     mode: !extraction && !recipe ? Number(mode === 'Espresso') : f.mode,
     dose:f.dose_g, count:recipe?.steps.length, doseDg:recipe?.dose_dg,
     targetDg:guide >= 4 && guide <= 6 ? Math.round(f.target*10) : 0,
+    previousTargetDg:recipe?.steps.slice(0,step).filter(s => s.target_dg).at(-2)?.target_dg ?? 0,
     start:f.phase === 1 ? 3 : 0, ghost:demoConfig?.ghost
   };
   if (!extraction) Object.assign(drs, {result:null,weight:0,seconds:0,flow:0,mode:recipe ? 0 : drs.mode});

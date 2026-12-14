@@ -34,15 +34,12 @@ await emit('drs_types.inc',[
   declaration('constexpr unsigned long HDS_DRS_FLOW_GAP_MS'),
   declaration('constexpr float HDS_DRS_TARGET_WARNING_G'),
   declaration('enum class DrsTargetState '),
-  declaration('enum class DrsContainerNotice '),
   extract('enum class DrsBrewStartPhase','};'),
   extract('struct DrsBrewResult {','};'),
   extract('struct DrsShotTiming {','};')
 ]);
 
 await emit('drs_oled.inc',[
-  extract('inline bool hdsDrsContainerApplies','}'),
-  extract('inline float hdsDrsPureWeight','}'),
   extract('inline float hdsDrsBrewRatio','}'),
   extract('inline DrsTargetState hdsDrsTargetState','}'),
   extract('struct DrsRecipeOledFrame {','static inline void drawDrsRecipeOled(','}'),

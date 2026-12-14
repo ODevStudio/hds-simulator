@@ -1,15 +1,3 @@
-inline bool hdsDrsContainerApplies(float gross) {
-  return drsContainerEnabled && drsContainerWeight >= 1.0f &&
-         gross >= drsContainerWeight - NegativeTolerance &&
-         gross <= drsContainerWeight + PositiveTolerance;
-}
-
-inline float hdsDrsPureWeight(float gross) {
-  if (!hdsDrsContainerApplies(gross)) return gross;
-  const float net = gross - drsContainerWeight;
-  return fabsf(net) < 0.05f ? 0.0f : net;
-}
-
 inline float hdsDrsBrewRatio() {
   return b_extraction && f_weight_dose > 0.0f && drsExtractionWeight > 0.0f
              ? drsExtractionWeight / f_weight_dose : 0.0f;
@@ -135,9 +123,11 @@ static inline DrsRecipeOledFrame makeDrsRecipeOledFrame(unsigned long now, const
       snprintf(frame.compactDetail, sizeof(frame.compactDetail), "%u.%ug", goal / 10, goal % 10);
     }
   }
-  if (showProgress && goal && std::isfinite(shownWeight) && shownWeight < goal / 10.0f) {
-    frame.progressDg = lroundf(fmaxf(0.0f, shownWeight) * 10);
-    frame.progressGoalDg = goal;
+  const auto startDg = guide.previousTargetDg;
+  if (showProgress && goal > startDg && std::isfinite(shownWeight) && shownWeight < goal / 10.0f) {
+    const auto weightDg = lroundf(fmaxf(0.0f, shownWeight) * 10);
+    frame.progressDg = weightDg > startDg ? weightDg - startDg : 0;
+    frame.progressGoalDg = goal - startDg;
   }
   if (finished || guide.phase == DrsGuideDisplayPhase::Pour || guide.phase == DrsGuideDisplayPhase::Wait ||
       guide.phase == DrsGuideDisplayPhase::Drawdown) {
@@ -358,12 +348,9 @@ static void drawDrsBrewResult(unsigned long now) {
 
 void drawDrsPurePage(unsigned long now) {
   char text[24];
-  const bool containerActive = hdsDrsContainerApplies(f_displayedValue);
   u8g2.setFont(FONT_S);
-  snprintf(text, sizeof(text), "%s%s", drsBrewMode ? "Espresso" : "Pour over",
-           containerActive ? " *" : "");
-  u8g2.drawStr(0, 12, text);
-  formatFloatSafe(text, sizeof(text), hdsDrsPureWeight(f_displayedValue), i_decimal_precision);
+  u8g2.drawStr(0, 12, drsBrewMode ? "Espresso" : "Pour over");
+  formatFloatSafe(text, sizeof(text), f_displayedValue, i_decimal_precision);
   u8g2.setFont(FONT_L);
   u8g2.drawStr(AC(text), AM() + 3, text);
   drawDrsStatusIcons(now, 6);
@@ -378,28 +365,8 @@ void drawDrsPurePage(unsigned long now) {
   drawTare();
 }
 
-static void drawDrsContainerNotice(DrsContainerNotice notice) {
-  char text[24];
-  u8g2.setFont(FONT_S);
-  if (notice == DrsContainerNotice::Capture) {
-    u8g2.drawStr(AC("Place container"), 24, "Place container");
-    snprintf(text, sizeof(text), "%.1fg", f_displayedValue);
-    u8g2.setFont(FONT_L);
-    u8g2.drawStr(AC(text), 56, text);
-    return;
-  }
-  if (notice == DrsContainerNotice::SaveFailed) {
-    u8g2.drawStr(AC("Save Failed"), 32, "Save Failed");
-    return;
-  }
-  snprintf(text, sizeof(text), "Container %.1fg", drsContainerWeight);
-  u8g2.drawStr(AC(text), 32, text);
-}
-
-static void drawDrsOledPage(unsigned long now, DrsContainerNotice containerNotice, const DrsRecipeOledFrame &recipe, int cueX) {
-  if (containerNotice != DrsContainerNotice::None) {
-    drawDrsContainerNotice(containerNotice);
-  } else if (recipe.active) {
+static void drawDrsOledPage(unsigned long now, const DrsRecipeOledFrame &recipe, int cueX) {
+  if (recipe.active) {
     drawDrsRecipeOled(recipe, cueX);
   } else if (b_extraction && drsOledShowsBrewResult()) {
     drawDrsBrewResult(now);

@@ -1,5 +1,3 @@
-function updateContainer() {}
-
 function saveScaleSetting(key, amount) {
   if (!Number.isFinite(amount) || amount < 1 || amount > 100 || !Number.isInteger(amount*2))
     throw Error('Use 1 to 100 g in 0.5 g steps.');

@@ -1,29 +1,70 @@
 let selectedKey;
 
+function placeCover(card, offset) {
+  const depth = Math.abs(offset);
+  if (depth >= 1.5) {
+    if (card.dataset.slot !== 'off') card.dataset.slot = 'off';
+    return;
+  }
+  const slot = depth <= .5 ? 'center' : offset < 0 ? 'left' : 'right';
+  if (card.dataset.slot !== slot) card.dataset.slot = slot;
+  const wing = Math.min(1, Math.max(0, depth * 2 - 1));
+  card.style.setProperty('--offset', offset);
+  card.style.setProperty('--wing', Math.sign(offset) * wing);
+  card.style.setProperty('--depth', depth);
+}
+
 function bindCovers(recipes) {
   const covers = $('covers');
   const buttons = [...covers.children];
   const count = buttons.length;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let index = Math.max(0, recipes.findIndex(r => recipeKey(r) === selectedKey));
-  let drag, skipClick;
+  let position = index, frame, drag, skipClick;
+
+  function distance(i) {
+    const delta = i - position;
+    return count < 3 ? delta : delta - count * Math.round(delta / count);
+  }
+
+  function draw(value) {
+    position = value;
+    buttons.forEach((card, i) => placeCover(card, distance(i)));
+  }
+
+  function settle() {
+    cancelAnimationFrame(frame);
+    const delta = distance(index);
+    if (reduced.matches || !delta || Math.abs(delta) > 2) return draw(index);
+    const start = position;
+    const began = performance.now();
+    const duration = 320 * Math.min(1, Math.sqrt(Math.abs(delta)));
+    function animate(now) {
+      if (!covers.isConnected) return;
+      const t = Math.max(0, (now - began) / duration);
+      if (t >= 1) return draw(index);
+      draw(start + delta * (1 - (1 - t) ** 3));
+      frame = requestAnimationFrame(animate);
+    }
+    frame = requestAnimationFrame(animate);
+  }
 
   function select(next, refocus = false) {
-    index = (next + count) % count;
+    index = ((next % count) + count) % count;
+    settle();
     const r = recipes[index];
     selectedKey = recipeKey(r);
     $('picker').value = String(index);
     buttons.forEach((card, i) => {
-      const offset = (i - index + count) % count;
-      card.dataset.slot = !offset ? 'center' : offset === 1 ? 'right' : offset === count - 1 ? 'left' : 'off';
-      card.inert = card.dataset.slot === 'off';
+      const gap = Math.abs(i - index);
+      card.inert = Math.min(gap, count - gap) > 1;
       card.setAttribute('aria-current', i === index);
       card.tabIndex = i === index ? 0 : -1;
     });
     if (refocus) buttons[index].focus({preventScroll:true});
     $('position').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(count).padStart(2, '0');
     const espresso = isEspresso(r);
-    if (onScale) $('plan').textContent = brewerName(r);
-    else $('plan').innerHTML = espresso ? `<div class="machine">${icon('coffee')}${esc(brewerName(r))}</div>` : timeline(r);
+    $('plan').textContent = brewerName(r);
     const details = espresso ? [['Yield',r.target_g + ' g'],['Ratio','1:' + r.settings.ratio]] :
       [['Water',water(r) + ' g'],['Time',recipeTime(r)]];
     $('totals').innerHTML = [['Dose',recipeDose(r) + ' g'], ...details]
@@ -32,8 +73,8 @@ function bindCovers(recipes) {
 
   buttons.forEach((card, i) => card.onclick = event => {
     if (event.detail && skipClick) return;
-    if (index === i) prepare(recipes[i]);
-    else select(i, true);
+    if (index !== i) select(i, !event.detail);
+    else if (!event.detail || card.dataset.slot === 'center') prepare(recipes[i]);
   });
   click('prepare', () => prepare(recipes[index]));
   $('picker').onchange = event => select(Number(event.target.value));
@@ -47,24 +88,47 @@ function bindCovers(recipes) {
   covers.onpointerdown = event => {
     if (!event.isPrimary || event.button) return;
     skipClick = false;
-    drag = { start:event.clientX, id:event.pointerId };
+    const card = event.target.closest('.recipe');
+    drag = {start:event.clientX, id:event.pointerId, time:event.timeStamp, card};
   };
   covers.onpointermove = event => {
     if (drag?.id !== event.pointerId) return;
     const dx = event.clientX - drag.start;
-    if (Math.abs(dx) < 7 && !skipClick) return;
-    skipClick = true;
-    covers.setPointerCapture(drag.id);
-    covers.classList.add('dragging');
-    covers.style.setProperty('--shift', Math.max(-120, Math.min(120, dx * 0.6)) + 'px');
+    if (!skipClick) {
+      if (Math.abs(dx) < 6) return;
+      skipClick = true;
+      cancelAnimationFrame(frame);
+      drag.origin = position;
+      drag.step = buttons[index].offsetWidth * getComputedStyle(covers).getPropertyValue('--stride');
+      covers.setPointerCapture(drag.id);
+      covers.classList.add('dragging');
+    }
+    const next = drag.origin - dx / drag.step;
+    draw(count < 3 ? Math.min(count - 1, Math.max(0, next)) : next);
   };
-  covers.onpointerup = covers.onpointercancel = covers.onlostpointercapture = event => {
+  function release(event) {
     if (drag?.id !== event.pointerId) return;
-    const dx = event.clientX - drag.start;
+    const {start, time, origin, card} = drag;
     drag = null;
+    if (!skipClick && event.type === 'pointerup' && event.pointerType === 'touch' &&
+        card && card !== buttons[index] && card.contains(event.target)) {
+      skipClick = true;
+      select(Number(card.dataset.i));
+    }
+    if (origin === undefined) return;
     covers.classList.remove('dragging');
-    covers.style.removeProperty('--shift');
-    if (event.type === 'pointerup' && Math.abs(dx) > 30) select(index - Math.sign(dx));
+    if (event.type !== 'pointerup') return settle();
+    const dx = start - event.clientX;
+    const flick = Math.abs(dx) > 24 && Math.abs(dx) > .45 * (event.timeStamp - time);
+    const move = position - origin;
+    const target = Math.round(origin);
+    const next = Math.abs(move) >= .5 ? Math.round(position) :
+      Math.abs(move) > .22 || flick ? target + Math.sign(move) : target;
+    select(next);
+  }
+  covers.onpointerup = covers.onpointercancel = release;
+  covers.onlostpointercapture = event => {
+    if (event.target === covers) release(event);
   };
   select(index);
 }
@@ -102,6 +166,7 @@ function glass(espresso, key) {
 
 function mountGauge(f) {
   $('instrument').dataset.phase = 'preparing';
+  $('instrument').toggleAttribute('data-espresso', !!f.mode);
   $('vessel').innerHTML = glass(f.mode, 'live');
   const count = current.recipe?.steps.length || (!f.mode && f.guide && f.count) || 1;
   $('progress').innerHTML = '<i></i>'.repeat(count);
