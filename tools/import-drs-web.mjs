@@ -29,15 +29,23 @@ function section(source, first, last) {
 
 const shared = ['recording','history','trace-file','recipes','ghost','drs-targets','flow-practice'];
 const common = ['profiles','motion','library','espresso','instrument','brew'];
+const bundle = (await read(wifi,'index.html')).includes('./dashboard.js');
+const wifiScripts = bundle ? join(plugin,'assets','wifi') : wifi;
+if (bundle) {
+  const order = [...shared,'device-transfer','wifi','controls','profiles','motion','collection','library','espresso','instrument','brew'];
+  const sources = await Promise.all(order.map(name =>
+    read(shared.includes(name) ? join(plugin,'assets') : wifiScripts, name+'.js')));
+  assert.equal(await read(wifi,'dashboard.js'),sources.join('\n;\n'),'Stale WiFi dashboard bundle');
+}
 for (const name of [...shared, ...common]) {
-  const script = await read(wifi, name+'.js');
+  const script = await read(bundle && shared.includes(name) ? join(plugin,'assets') : wifiScripts, name+'.js');
   assert.equal(script, await read(shared.includes(name) ? join(plugin,'assets') : external, name+'.js'));
   const code = name === 'brew' ? section(script,'const onScale', 'if (onScale) {\n  transport = wifiTransport') : script;
   await emit(name, name === 'library' ? code.replace("['hoffmann.webp', 'kasuya.webp', 'howell.webp'];",
     "['hoffmann.webp', 'kasuya.webp', 'howell.webp'].map(file => typeof demoPhotos === 'undefined' ? null : demoPhotos[file]);") : code);
 }
 await emit('simulator',await read(external,'simulator.js'));
-await emit('wifi-settings',section(await read(wifi,'controls.js'),'function saveScaleSetting(')
+await emit('wifi-settings',section(await read(wifiScripts,'controls.js'),'function saveScaleSetting(')
   .replaceAll('on the scale','in the simulator').replaceAll('on scale.','in simulator.'));
 await emit('ble-settings',section(await read(external,'bluetooth.js'),'function saveScaleSetting('));
 
@@ -45,7 +53,7 @@ const icons = (await read(external,'icons.svg')).replace('<svg ', '<svg width="0
   .replaceAll('symbol id="','symbol id="drs-icon-');
 for (const [type,root] of [['wifi',wifi], ['ble',external]]) {
   const radio = type === 'ble';
-  let collection = await read(root,'collection.js');
+  let collection = await read(radio ? root : wifiScripts,'collection.js');
   let css = (await read(root,'brew.css')) + (await read(root,'motion.css'));
   if (radio) {
     const images = ['hoffmann.webp','kasuya.webp','howell.webp',
@@ -66,7 +74,7 @@ for (const [type,root] of [['wifi',wifi], ['ble',external]]) {
   await emit(type+'-collection',collection);
   const files = [type+'-styles', ...shared, 'simulator', type+'-settings',
     ...(radio ? ['media'] : []), type+'-collection', 'bridge', ...common];
-  const header = (await read(root,'index.html')).split('<script')[0].replace(/<link rel="stylesheet".*?>/g,'');
+  const header = (await read(root,'index.html')).split('<script')[0].replace(/<link rel="(?:stylesheet|icon)".*?>/g,'');
   const html = header + icons + files.map(file => `<script src="src/drs-${file}.mjs"></script>`).join('\n') + '</body></html>';
   await emit(type+'-styles',`const sheet = new CSSStyleSheet();\nsheet.replaceSync(${JSON.stringify(css)});\ndocument.adoptedStyleSheets = [sheet];\n`);
   await emit(type, 'export default '+JSON.stringify(html)+';\n');

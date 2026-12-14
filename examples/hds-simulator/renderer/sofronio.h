@@ -20,6 +20,7 @@ struct { bool hasDrink; float targetWeight; } drsBrewCapture;
 DrsGuideSnapshot hdsDrsGuideStatus(unsigned long) { return guide; }
 bool hdsDrsSelectedRecipe() { return guide.phase != DrsGuideDisplayPhase::None; }
 DrsBrewStartPhase hdsDrsBrewStartStatus() { return startPhase; }
+float hdsDrsDefaultDose() { return f_weight_dose; }
 
 #include "drs_oled.inc"
 

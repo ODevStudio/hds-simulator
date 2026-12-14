@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "ac966e6cc6076d97bbe7eaa1a475d6c61f8ff623",
+  "sourceCommit": "da15a93dcd6575c1104e338e8d74a4ae7f382a66",
   "sourceHashes": {
     "include/display.h": "4693ac8ba1f02a23f7f073626c329ee0115951824d2fdf28ec5c286e7fe805a3",
     "include/config.h": "b5e8dcf6f84936b24f03d2b11457bdc3437a7ae1d27d79b7b4a2fdedfcea167c",
@@ -12,8 +12,8 @@
     "include/mdns_name.h": "7598218f203594af92d162b8892f862300bd95cdaddbe19218828fb2548b75a7",
     "examples/hds-simulator/renderer/adapter.h": "e309d595350fb675d831bcf8d6bb2269942c7213b53518b6aaa1cda42aa02b69",
     "examples/hds-simulator/renderer/renderer.cpp": "aa37a500eb6f2a6efb1d66933ffef78ef389247370a7def7bd445a3475548c0d",
-    "examples/hds-simulator/renderer/sofronio.h": "55d04185812b659f48043f2782da185065ae09caa34309eaf6a115e76308f38e",
-    "examples/hds-simulator/renderer/drs_oled.inc": "b3a6cb4054b06f04f51da0a1b9a299234cae06ccec37c3b116ebe2d30251ec9e",
+    "examples/hds-simulator/renderer/sofronio.h": "2240265df4311241adf75439c4e5c941476a00198a2ec75ba7417113a42cf482",
+    "examples/hds-simulator/renderer/drs_oled.inc": "85d4da29b4455eff75fe6786b663d050157a45340f266fb86b48de57353bce1e",
     "examples/hds-simulator/renderer/drs_types.inc": "e1b87fd340c2570ce6f2b1b21d35de6a25f6ace500a4e05f3ecbee815fd995f4",
     "tools/build_hds_simulator.py": "1945884456953156e7e98d6892db0dcd30df39dba610906e47031cfc2434dce5"
   },

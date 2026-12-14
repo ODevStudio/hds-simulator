@@ -25,10 +25,15 @@ struct DrsRecipeOledFrame {
 };
 
 constexpr int drsRecipeOledMargin = 4;
+constexpr int drsStatusLeft = 96;
 void drawTare();
 
-static inline int drsRecipeCueViewport() {
+static inline int drsOledContentWidth() {
   return LCDWidth - 2 * drsRecipeOledMargin;
+}
+
+static inline int drsRecipeCueViewport() {
+  return drsStatusLeft - 2 * drsRecipeOledMargin;
 }
 
 static inline void formatDrsRecipeTimer(char (&timer)[8], unsigned long elapsed) {
@@ -136,30 +141,33 @@ static inline DrsRecipeOledFrame makeDrsRecipeOledFrame(unsigned long now, const
   return frame;
 }
 
-static inline void drawDrsRecipeOled(const DrsRecipeOledFrame &frame, int cueX) {
-  const int width = drsRecipeCueViewport();
+static inline void drawDrsReading(const char *weight, const char *timer) {
+  const int width = drsOledContentWidth();
+  u8g2.setFont(FONT_EXTRACTION);
+  if (u8g2.getStrWidth(weight) + u8g2.getStrWidth(timer) + 4 > width) u8g2.setFont(FONT_S);
+  if (u8g2.getStrWidth(weight) + u8g2.getStrWidth(timer) + 4 > width) u8g2.setFont(u8g2_font_6x10_tr);
+  u8g2.drawStr(drsRecipeOledMargin, 32, weight);
+  if (*timer) u8g2.drawStr(LCDWidth - drsRecipeOledMargin - u8g2.getStrWidth(timer), 32, timer);
+}
+
+static inline void drawDrsDetails(int baseline, const char *detail, const char *secondary, const char *compact) {
+  const int left = drsRecipeOledMargin;
+  u8g2.setFont(u8g2_font_6x10_tr);
+  const int secondaryX = LCDWidth - left - u8g2.getStrWidth(secondary);
+  if (*compact && left + u8g2.getStrWidth(detail) + 4 > secondaryX) detail = compact;
+  if (*detail) u8g2.drawStr(left, baseline, detail);
+  if (*secondary && left + u8g2.getStrWidth(detail) + 4 <= secondaryX) u8g2.drawStr(secondaryX, baseline, secondary);
+}
+
+static inline void drawDrsRecipeOled(const DrsRecipeOledFrame &frame) {
   const int left = drsRecipeOledMargin;
   const int right = LCDWidth - left;
-  u8g2.setFont(u8g2_font_6x10_tr);
-  const int cueWidth = u8g2.getStrWidth(frame.cue);
-  u8g2.setClipWindow(left, 0, right, 16);
-  u8g2.drawStr(left + (cueWidth <= width ? (width - cueWidth) / 2 : cueX), 11, frame.cue);
-  u8g2.setMaxClipWindow();
 
-  u8g2.setFont(FONT_EXTRACTION);
-  if (u8g2.getStrWidth(frame.weight) + u8g2.getStrWidth(frame.timer) + 4 > width) u8g2.setFont(FONT_S);
-  u8g2.drawStr(left, 32, frame.weight);
-  if (*frame.timer) u8g2.drawStr(right - u8g2.getStrWidth(frame.timer), 32, frame.timer);
-
-  u8g2.setFont(u8g2_font_6x10_tr);
-  const int secondaryX = right - u8g2.getStrWidth(frame.secondary);
-  const char *detail = frame.detail;
-  if (*frame.compactDetail && left + u8g2.getStrWidth(detail) + 4 > secondaryX) detail = frame.compactDetail;
-  if (*detail) u8g2.drawStr(left, 45, detail);
-  if (*frame.secondary && left + u8g2.getStrWidth(detail) + 4 <= secondaryX) u8g2.drawStr(secondaryX, 45, frame.secondary);
+  drawDrsReading(frame.weight, frame.timer);
+  drawDrsDetails(45, frame.detail, frame.secondary, frame.compactDetail);
 
   if (frame.progressGoalDg) {
-    const int trackWidth = width - u8g2.getStrWidth("18/18") - 5;
+    const int trackWidth = drsOledContentWidth() - u8g2.getStrWidth("18/18") - 5;
     const int rounded = (uint32_t(frame.progressDg) * trackWidth + frame.progressGoalDg / 2) / frame.progressGoalDg;
     const int fill = rounded < trackWidth ? rounded : trackWidth - 1;
     u8g2.drawBox(left, 57, trackWidth, 1);
@@ -179,7 +187,7 @@ static bool formatDrsGuideLines(char (&action)[20], char (&detail)[20], unsigned
     startPhase == DrsBrewStartPhase::AwaitingWater && !hdsDrsSelectedRecipe() ? "Pour to start" : nullptr;
   if (label) {
     snprintf(action, sizeof(action), "%s", label);
-    snprintf(detail, sizeof(detail), "%s", startPhase == DrsBrewStartPhase::TareFailed ? "Square: Retry" : "Square: Cancel");
+    snprintf(detail, sizeof(detail), "%s", startPhase == DrsBrewStartPhase::TareFailed ? "[] Retry" : "[] Cancel");
     return true;
   }
   if (drsBrewMode || drsGuideBrewChoice != drsGuideGhostChoice || !drsGuideGhost.count) return false;
@@ -202,8 +210,8 @@ static bool drsOledShowsBrewResult() {
 void drawDrsTimerText(char *text, size_t size) {
   const unsigned long elapsed = stopWatch.elapsed();
   if (drsBrewMode) {
-    const unsigned long seconds = elapsed < 99 ? elapsed : 99;
-    snprintf(text, size, "%02lu", seconds);
+    const unsigned long seconds = elapsed < 999 ? elapsed : 999;
+    snprintf(text, size, "%02lus", seconds);
     return;
   }
   unsigned long minutes = elapsed / 60;
@@ -246,7 +254,7 @@ void drawDrsWifi(unsigned long now, int baseline) {
   if (connecting && !((now / 500) & 1)) return;
   u8g2.setFont(u8g2_font_open_iconic_www_1x_t);
   const int glyph = WiFi.getMode() == WIFI_STA ? 0x004F : 0x0051;
-  u8g2.drawGlyph(96, baseline, glyph);
+  u8g2.drawGlyph(drsStatusLeft, baseline, glyph);
 #endif
 }
 
@@ -256,118 +264,106 @@ static void drawDrsStatusIcons(unsigned long now, int centerY) {
   drawDrsWifi(now, centerY + 8 / 2);
 }
 
-static void drawDrsExtractionPage(unsigned long now) {
-  char text[16];
-  char timerText[8];
-  char ratioText[18];
-  char action[20], detail[20];
-  const bool guided = formatDrsGuideLines(action, detail, now);
-  u8g2.setFont(FONT_EXTRACTION);
-  const int weightBaseline = u8g2.getMaxCharHeight() - 5;
-  formatFloatSafe(text, sizeof(text), drsExtractionWeight, i_decimal_precision);
-  drawDrsTimerText(timerText, sizeof(timerText));
-  if (guided && u8g2.getUTF8Width(text) + u8g2.getUTF8Width(timerText) + 4 > LCDWidth) {
-    u8g2.setFont(FONT_S);
-  }
-  u8g2.drawStr(0, weightBaseline, text);
-  u8g2.drawStr(LCDWidth - u8g2.getUTF8Width(timerText), weightBaseline, timerText);
-  if (guided) {
-    u8g2.setFont(u8g2_font_6x10_tr);
-    u8g2.drawStr(0, 40, action);
-    u8g2.drawStr(0, 58, detail);
-    drawDrsStatusIcons(now, 37);
-    drawTare();
+static void drawDrsHeader(unsigned long now, const char *label, int cueX = 0) {
+  u8g2.setFont(u8g2_font_6x10_tr);
+  u8g2.setClipWindow(drsRecipeOledMargin, 0, drsRecipeOledMargin + drsRecipeCueViewport(), 16);
+  u8g2.drawStr(drsRecipeOledMargin + (cueX < 0 ? cueX : 0), 11, label);
+  u8g2.setMaxClipWindow();
+  drawDrsStatusIcons(now, 7);
+}
+
+static void drawDrsTarget() {
+  const auto target = hdsDrsTargetState();
+  u8g2.setFont(u8g2_font_6x10_tr);
+  if (target == DrsTargetState::None) {
+    if (drsBrewMode && stopWatch.isRunning() && drsBrewCapture.targetWeight > 0) {
+      char goal[12];
+      snprintf(goal, sizeof(goal), "%.1fg", drsBrewCapture.targetWeight);
+      if (u8g2.getStrWidth(goal) <= 36) u8g2.drawStr(92 - u8g2.getStrWidth(goal), 11, goal);
+    }
     return;
   }
-  if (drsBrewMode && drsBrewCapture.hasDrink) {
-    unsigned long firstDrop = (t_extraction_first_drop - drsEspressoCupTaredAt) / 1000;
-    if (firstDrop > 99) firstDrop = 99;
-    snprintf(text, sizeof(text), "%02lu", firstDrop);
-    u8g2.drawStr(70, weightBaseline, text);
+  const bool reached = target == DrsTargetState::Reached;
+  if (reached) {
+    u8g2.drawBox(64, 1, 28, 12);
+    u8g2.setDrawColor(0);
+  } else u8g2.drawFrame(64, 1, 28, 12);
+  u8g2.drawStr(66, 11, reached ? "GOAL" : "NEAR");
+  u8g2.setDrawColor(1);
+}
+
+static void drawDrsDose(float dose, const char *right) {
+  char text[20];
+  snprintf(text, sizeof(text), "Dose %.1fg", dose);
+  drawDrsDetails(59, text, right, text + 5);
+}
+
+void drawDrsPurePage(unsigned long now) {
+  char action[20], detail[20], weight[20];
+  const bool arming = hdsDrsBrewStartStatus() != DrsBrewStartPhase::Idle && formatDrsGuideLines(action, detail, now);
+  drawDrsHeader(now, arming ? action : drsBrewMode ? "ESPRESSO" : "POUR OVER");
+  snprintf(weight, sizeof(weight), "%.*fg", i_decimal_precision, b_extraction ? drsExtractionWeight : f_displayedValue);
+  u8g2.setFont(FONT_L);
+  if (u8g2.getStrWidth(weight) > drsOledContentWidth()) u8g2.setFont(FONT_EXTRACTION);
+  u8g2.drawStr((LCDWidth - u8g2.getStrWidth(weight)) / 2, 41, weight);
+  drawDrsDose(b_extraction ? f_weight_dose : hdsDrsDefaultDose(), arming ? detail : "[] Start");
+  drawTare();
+}
+
+static void drawDrsExtractionPage(unsigned long now) {
+  if (hdsDrsBrewStartStatus() != DrsBrewStartPhase::Idle) {
+    drawDrsPurePage(now);
+    return;
   }
-  const int flowBaseline = weightBaseline + u8g2.getMaxCharHeight() + 3;
-  const int flowCenter = flowBaseline - (u8g2.getAscent() + 1) / 2;
-  formatFloatSafe(text, sizeof(text), f_flow_rate, i_decimal_precision);
-  const auto target = hdsDrsTargetState();
-  constexpr int badgeX = 66;
-  if (target != DrsTargetState::None && u8g2.getStrWidth(text) + 4 > badgeX) {
-    u8g2.setFont(u8g2_font_6x10_tr);
-    if (u8g2.getStrWidth(text) + 4 > badgeX) snprintf(text, sizeof(text), "%.1e", f_flow_rate);
+  char weight[20], timer[8], left[20], right[20];
+  const bool ghost = formatDrsGuideLines(left, right, now);
+  drawDrsHeader(now, drsBrewMode ? "ESPRESSO" : "POUR OVER");
+  drawDrsTarget();
+  snprintf(weight, sizeof(weight), "%.*fg", i_decimal_precision, drsExtractionWeight);
+  drawDrsTimerText(timer, sizeof(timer));
+  drawDrsReading(weight, timer);
+  if (ghost) {
+    drawDrsDetails(45, left, "", "");
+    drawDrsDetails(59, right, "", "");
+  } else {
+    const bool drop = drsBrewMode && drsBrewCapture.hasDrink;
+    const float ratio = hdsDrsBrewRatio();
+    left[0] = '\0';
+    if ((!drsBrewMode || drop) && ratio > 0) snprintf(left, sizeof(left), "1:%.*f", i_decimal_precision, ratio);
+    snprintf(right, sizeof(right), "%.*fg/s", i_decimal_precision, f_flow_rate);
+    if (strlen(left) + strlen(right) > 19) snprintf(right, sizeof(right), "%.1fg/s", f_flow_rate);
+    drawDrsDetails(45, left, right, "");
+    right[0] = '\0';
+    if (drop) {
+      const unsigned long seconds = (t_extraction_first_drop - drsEspressoCupTaredAt) / 1000;
+      snprintf(right, sizeof(right), "Drop %02lus", seconds > 999 ? 999 : seconds);
+    } else if (stopWatch.isRunning()) snprintf(right, sizeof(right), "[] Stop");
+    drawDrsDose(f_weight_dose, right);
   }
-  u8g2.drawStr(0, flowCenter + (u8g2.getAscent() + 1) / 2, text);
-  if (target != DrsTargetState::None) {
-    const bool reached = target == DrsTargetState::Reached;
-    constexpr int badgeWidth = 28;
-    constexpr int badgeHeight = 12;
-    const int badgeTop = flowCenter - badgeHeight / 2;
-    const char *label = reached ? "GOAL" : "NEAR";
-    u8g2.setFont(u8g2_font_6x10_tr);
-    if (reached) {
-      u8g2.drawBox(badgeX, badgeTop, badgeWidth, badgeHeight);
-      u8g2.setDrawColor(0);
-    } else {
-      u8g2.drawFrame(badgeX, badgeTop, badgeWidth, badgeHeight);
-    }
-    u8g2.drawStr(badgeX + (badgeWidth - u8g2.getStrWidth(label)) / 2,
-                 flowCenter + (u8g2.getAscent() + 1) / 2, label);
-    u8g2.setDrawColor(1);
-    u8g2.setFont(FONT_EXTRACTION);
-  }
-  formatFloatSafe(text, sizeof(text), f_weight_dose, i_decimal_precision);
-  u8g2.drawStr(0, LCDHeight, text);
-  formatFloatSafe(text, sizeof(text), hdsDrsBrewRatio(), i_decimal_precision);
-  snprintf(ratioText, sizeof(ratioText), "1:%s", text);
-  u8g2.drawStr(LCDWidth - u8g2.getUTF8Width(ratioText), LCDHeight, ratioText);
-  drawDrsStatusIcons(now, flowCenter);
   drawTare();
 }
 
 static void drawDrsBrewResult(unsigned long now) {
-  char weight[20];
-  char time[16];
-  char detail[24];
   const auto &result = drsBrewResult;
   const unsigned long seconds = result.seconds;
+  char weight[20], timer[16], ratio[20], flow[20];
+  drawDrsHeader(now, "BREW COMPLETE");
   snprintf(weight, sizeof(weight), "%.*fg", i_decimal_precision, result.weight);
-  if (seconds < 60) snprintf(time, sizeof(time), "%lus", seconds);
-  else snprintf(time, sizeof(time), "%lu:%02lu", seconds / 60, seconds % 60);
-  u8g2.setFont(FONT_EXTRACTION);
-  if (u8g2.getStrWidth(weight) + u8g2.getStrWidth(time) + 4 > LCDWidth) u8g2.setFont(FONT_S);
-  u8g2.drawStr(0, 21, weight);
-  u8g2.drawStr(LCDWidth - u8g2.getStrWidth(time), 21, time);
-
-  u8g2.setFont(u8g2_font_6x10_tr);
-  snprintf(detail, sizeof(detail), "Ratio 1:%.*f", i_decimal_precision, result.ratio);
-  u8g2.drawStr(0, 38, detail);
-  snprintf(detail, sizeof(detail), "Avg %.2f g/s", result.averageFlow);
-  u8g2.drawStr(0, 50, detail);
-  snprintf(detail, sizeof(detail), "Max %.2f g/s", result.peakFlow);
-  u8g2.drawStr(0, 62, detail);
-  drawDrsStatusIcons(now, 33);
-}
-
-void drawDrsPurePage(unsigned long now) {
-  char text[24];
-  u8g2.setFont(FONT_S);
-  u8g2.drawStr(0, 12, drsBrewMode ? "Espresso" : "Pour over");
-  formatFloatSafe(text, sizeof(text), f_displayedValue, i_decimal_precision);
-  u8g2.setFont(FONT_L);
-  u8g2.drawStr(AC(text), AM() + 3, text);
-  drawDrsStatusIcons(now, 6);
-  if (hdsDrsBrewStartStatus() != DrsBrewStartPhase::Idle) {
-    char action[20], detail[20];
-    if (formatDrsGuideLines(action, detail, now)) {
-      u8g2.setFont(u8g2_font_6x10_tr);
-      u8g2.drawStr(0, 49, action);
-      u8g2.drawStr(0, 59, detail);
-    }
-  }
-  drawTare();
+  if (seconds < 60) snprintf(timer, sizeof(timer), "%lus", seconds);
+  else snprintf(timer, sizeof(timer), "%lu:%02lu", seconds / 60, seconds % 60);
+  drawDrsReading(weight, timer);
+  snprintf(ratio, sizeof(ratio), "1:%.*f", i_decimal_precision, result.ratio);
+  snprintf(flow, sizeof(flow), "Avg %.2fg/s", result.averageFlow);
+  if (strlen(flow) + strlen(ratio) > 19) snprintf(flow, sizeof(flow), "Avg %.1fg/s", result.averageFlow);
+  drawDrsDetails(45, ratio, flow, "");
+  snprintf(flow, sizeof(flow), "Max %.2fg/s", result.peakFlow);
+  drawDrsDose(f_weight_dose, flow);
 }
 
 static void drawDrsOledPage(unsigned long now, const DrsRecipeOledFrame &recipe, int cueX) {
   if (recipe.active) {
-    drawDrsRecipeOled(recipe, cueX);
+    drawDrsHeader(now, recipe.cue, cueX);
+    drawDrsRecipeOled(recipe);
   } else if (b_extraction && drsOledShowsBrewResult()) {
     drawDrsBrewResult(now);
   } else if (b_extraction) {

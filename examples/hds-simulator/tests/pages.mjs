@@ -430,7 +430,7 @@ async function ghostGraph(page, type, el) {
   await el('#done').click();
   await el('#history').click();
   await el('#ghost'+key).click();
-  check(await el('#oled').isDisabled(),type+' incomplete Ghost cannot be sent to OLED');
+  check(!await el('#oled,#send').count(),type+' incomplete Ghost cannot be sent to OLED');
   await el('#start').click();
   await el('#stop').waitFor();
   await page.clock.fastForward(9500);

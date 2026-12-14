@@ -36,7 +36,8 @@ function updateOled(f) {
     previousTargetDg:recipe?.steps.slice(0,step).filter(s => s.target_dg).at(-2)?.target_dg ?? 0,
     start:f.phase === 1 ? 3 : 0, ghost:demoConfig?.ghost
   };
-  if (!extraction) Object.assign(drs, {result:null,weight:0,seconds:0,flow:0,mode:recipe ? 0 : drs.mode});
+  if (!extraction) Object.assign(drs, {result:null,weight:0,seconds:0,flow:0,mode:recipe ? 0 : drs.mode,
+    dose:drs.mode ? f.espresso : f.pour});
   window.frameElement?.dispatchEvent(new CustomEvent('drs-frame',{detail:drs}));
 }
 
@@ -52,7 +53,7 @@ function demoReceive(f) {
 
 function startSimulator() {
   simulation = true;
-  const client = simulator(demoReceive,linkState,() => mode === 'Practice' ? targets.flow.target : 5,
+  const client = simulator(demoReceive,linkState,() => mode === 'Practice' ? targets.flow.target : 4,
     sample => recorder.weight(sample,sample.now), () => selected);
   transport = {
     close:client.close,
