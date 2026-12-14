@@ -1,4 +1,6 @@
-export const menuIds = Object.freeze(["main", "scale", "connections", "display", "power", "info"]);
+import { integrationRows } from "./integrations.mjs";
+
+export const menuIds = Object.freeze(["main", "scale", "connections", "drs", "display", "power", "grinder", "info"]);
 export const menuRowsPerPage = 4;
 export const infoScreens = Object.freeze(["status", "about", "wifiStatus", "batteryInfo", "logo", "logoSample"]);
 
@@ -10,8 +12,8 @@ const back = Object.freeze({ id: "back", title: "Back", kind: "back" });
 export const menuDefinitions = Object.freeze({
   main: Object.freeze([
     Object.freeze({ id: "exit", title: "Exit", kind: "exit" }),
-    ...["scale", "connections", "display", "power", "info"].map((id) =>
-      Object.freeze({ id, title: id[0].toUpperCase() + id.slice(1), kind: "menu" })),
+    ...menuIds.slice(1).map((id) => Object.freeze({ id, kind: "menu",
+      title: id === "drs" ? "SofronioDRS" : id === "grinder" ? "Grind by weight" : id[0].toUpperCase() + id.slice(1) })),
   ]),
   scale: Object.freeze([
     back,
@@ -56,6 +58,7 @@ export function driftLabel(value) {
 
 export function menuRows(state) {
   const id = isMenu(state.screen) ? state.screen : state.menu.id;
+  if (id === "drs" || id === "grinder") return integrationRows(state);
   return menuDefinitions[id].map((item) => {
     if (item.kind === "toggle") return `${item.title} ${state.settings[item.setting] ? "x" : "o"}`;
     if (item.kind === "drift") return `Drift: ${driftLabel(state.settings.driftCompensation)}`;
@@ -74,7 +77,7 @@ export function openMenu(state, id) {
 }
 
 export function navigateMenu(state, direction) {
-  const count = menuDefinitions[state.menu.id].length;
+  const count = menuRows(state).length;
   return { ...state, menu: { ...state.menu, selected: (state.menu.selected + direction + count) % count },
     lastActivityAt: state.now };
 }

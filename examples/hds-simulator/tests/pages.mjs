@@ -99,7 +99,26 @@ async function screens(page, variant, viewport, touch) {
   await step(page, 1000);
   check((await current(page)).screen === 'weighing', `${label} boot follows virtual time`);
   const { firmwareVersion, buildDate, revision } = (await current(page)).info;
-  check(firmwareVersion === 'FW: 3.1.17' && buildDate === 'Nov 20 2026' && revision === '1efca39', `${label} uses the stock 3.1.17 firmware identity`);
+  if (variant === 'demo' || currentCheckout === root) {
+    check(firmwareVersion === 'FW: 3.1.18' && revision === '2b72104' && buildDate === 'Dec 14 2026', label+' DRS demo revision');
+    check((await page.locator('.version').textContent()).includes('3.1.18'),label+' matching header');
+    for (const [id, title, index] of [['drs','SofronioDRS',3],['grinder','Grind by weight',6]]) {
+      await page.locator('#scene').selectOption('main');
+      for (let i=0;i<index;i++) await press(page,'circle',touch);
+      check((await current(page)).menu.rows[index] === title,label+' menu entry '+title);
+      await screenshot(page,label+'-main-'+id+'.png');
+      await press(page,'square',touch);
+      check((await current(page)).screen === id,label+' opens '+title);
+      await screenshot(page,label+'-'+id+'.png');
+      await press(page,'square',touch);
+      check((await current(page)).menu.selected === index,label+' Back returns to '+title);
+      await page.locator('#scene').selectOption(id);
+      check((await current(page)).screen === id,label+' shortcut '+title);
+    }
+    await page.locator('#scene').selectOption('weighing');
+  } else {
+    check(firmwareVersion === 'FW: 3.1.17' && buildDate === 'Nov 20 2026' && revision === '1efca39', label+' stock version');
+  }
   const lit = (await pixels(page)).filter(value => value > 100).length;
   check(lit > 0 && lit < 8192, `${label} weighing OLED contains actual raster pixels`);
   check(await page.locator('.scale-photo').evaluate(image => image.complete && image.naturalWidth === 2362), `${label} photograph loads`);
@@ -275,6 +294,33 @@ async function isolation(currentPage, demoPage) {
   check(await currentPage.evaluate(() => localStorage.getItem('hds-pages-unrelated')) === 'keep', 'Both resets preserve unrelated origin storage');
 }
 
+async function menuBrew(page, url) {
+  await page.goto(url);
+  await ready(page);
+  await press(page,'reset-defaults');
+  await step(page,1000);
+  await page.locator('#scene').selectOption('drs');
+  for (const id of ['circle','square','circle','square','circle','square','circle','square']) {
+    await press(page,id);
+  }
+  await reload(page);
+  const {settings} = await current(page);
+  check(settings.integration === 'drs' && settings.drsBle && settings.brew === 1 && settings.pourDose === 165,
+    'DRS menu settings survive reload');
+  await page.locator('.drs-links a[href="?drs=ble"]').click();
+  const dashboard = page.frameLocator('iframe');
+  await dashboard.locator('#picker').waitFor();
+  await page.waitForFunction(()=>document.querySelector('output').value === 'Dose');
+  await press(page,'square');
+  await dashboard.locator('#stop').waitFor();
+  check(await dashboard.locator('#runTitle').textContent() === 'Hoffmann 1-Cup','Square uses the saved OLED recipe');
+  await press(page,'square');
+  await dashboard.locator('#done').waitFor();
+  await page.goto(url);
+  await ready(page);
+  await press(page,'reset-defaults');
+}
+
 async function dashboard(page, url, type, viewport) {
   const label = type+'-'+viewport;
   const wifi = type === 'wifi';
@@ -303,22 +349,30 @@ async function dashboard(page, url, type, viewport) {
     await el('#prepare').click();
     await el('#send').click();
     await page.waitForFunction(()=>document.querySelector('output').value === 'Dose');
+    const physical = id => press(page, id, viewport === 'mobile');
+    await physical('circle');
+    await el('#notice').filter({hasText:'Tared'}).waitFor();
+    check(await page.locator('.scale-photo').isVisible(),label+' Circle tares without zoom');
     const setup = await pixels(page);
     check(setup.filter(p=>p===186).length>100,label+' setup OLED');
-    await el('#start').click();
+    await physical('square');
     await el('#stop').waitFor();
+    check(await page.locator('.scale-photo').isVisible(),label+' Square starts without zoom');
     await page.waitForFunction(()=>document.querySelector('#oled').ariaLabel.startsWith('Brewing, ') &&
       !document.querySelector('#oled').ariaLabel.includes(' 0 s'));
     const brewing = await pixels(page);
     check(brewing.filter((p,i)=>p!==setup[i]).length>100,label+' pour OLED');
     await capture('live');
-    await page.locator('.drs-display').click();
-    await el('#stop').click();
+    await physical('square');
     await el('#done').waitFor();
+    check(await page.locator('.scale-photo').isVisible(),label+' Square stops without zoom');
+    await page.getByRole('button',{name:'Enlarge OLED'}).click();
+    check(!await page.locator('.scale-photo').isVisible(),label+' only the display zooms');
     const result = await pixels(page);
     check(result.filter((p,i)=>p!==brewing[i]).length>100,label+' result OLED');
     await capture('result');
-    await el('#done').click();
+    await page.getByRole('button',{name:'Show scale'}).click();
+    await physical('square');
     await el('#back').click();
     await el('#picker').selectOption('15');
     await el('#prepare').click();
@@ -484,6 +538,7 @@ try {
     if (!touch) await isolation(pages[0].page, pages[1].page);
     for (const type of ['wifi','ble']) await dashboard(pages[1].page,pages[1].url,type,name);
     if (!touch) await delayedGraph(pages[1].page,pages[1].url);
+    if (!touch) await menuBrew(pages[1].page,pages[1].url);
     await context.close();
   }
   check(requests.every(request => new URL(request).origin === origin), 'All static browser requests stay on the test origin');

@@ -12,7 +12,7 @@
 </head>
 <body>
   <header class="app-header chrome">
-    <div class="identity"><span class="brand">HDS<span class="brand-dot"></span></span><div><h1>Browser Simulator</h1><span class="version">V8.1 <span aria-hidden="true">/</span> 3.1.17</span></div></div>
+    <div class="identity"><span class="brand">HDS<span class="brand-dot"></span></span><div><h1>Browser Simulator</h1><span class="version">V8.1 <span aria-hidden="true">/</span> 3.1.18 demo</span></div></div>
     <nav class="drs-links" aria-label="SofronioDRS simulator">
       <strong>SofronioDRS</strong><a href="?drs=wifi">WiFi</a><a href="?drs=ble">BLE</a>
     </nav>
@@ -62,7 +62,7 @@
     <main class="simulator">
       <nav class="simulation-bar chrome" aria-label="Clock and screen controls">
         <div class="clock-tools"><button id="play-pause" type="button" class="icon-button primary" title="Pause simulation" aria-label="Pause simulation" disabled><span data-icon="Pause" aria-hidden="true"></span></button><button id="step" type="button" class="icon-button" title="Advance 100 milliseconds" aria-label="Advance 100 milliseconds" disabled><span data-icon="StepForward" aria-hidden="true"></span></button><button id="restart" type="button" class="icon-button" title="Restart HDS" aria-label="Restart HDS" disabled><span data-icon="RotateCcw" aria-hidden="true"></span></button><output id="sim-time" class="timecode" aria-label="Simulation time">00:00:00.0</output></div>
-        <div class="scene-tools"><label class="sr-only" for="scene">HDS screen</label><select id="scene" disabled><option value="boot">Boot</option><option value="weighing">Weighing</option><optgroup label="Menus"><option value="main">Main menu</option><option value="scale">Scale</option><option value="connections">Connections</option><option value="display">Display</option><option value="power">Power</option><option value="info">Info</option></optgroup></select><button id="clean-view" class="icon-button" type="button" title="Clean recording view" aria-label="Clean recording view"><span data-icon="Maximize2" aria-hidden="true"></span></button></div>
+        <div class="scene-tools"><label class="sr-only" for="scene">HDS screen</label><select id="scene" disabled><option value="boot">Boot</option><option value="weighing">Weighing</option><optgroup label="Menus"><option value="main">Main menu</option><option value="scale">Scale</option><option value="connections">Connections</option><option value="drs">SofronioDRS</option><option value="display">Display</option><option value="power">Power</option><option value="grinder">Grind by weight</option><option value="info">Info</option></optgroup></select><button id="clean-view" class="icon-button" type="button" title="Clean recording view" aria-label="Clean recording view"><span data-icon="Maximize2" aria-hidden="true"></span></button></div>
       </nav>
       <div class="viewport-heading chrome"><div class="screen-indicator"><span class="live-dot"></span><span id="screen-label">BOOT</span></div><div class="view-modes" role="group" aria-label="View"><button id="view-detail" type="button" class="mode-button selected" aria-pressed="true"><span data-icon="Monitor" aria-hidden="true"></span>Display</button><button id="view-full" type="button" class="mode-button" aria-pressed="false"><span data-icon="Scale" aria-hidden="true"></span>Scale</button></div></div>
       <section class="stage-floor" aria-label="HDS scale">
@@ -77,7 +77,7 @@
         </div>
       </section>
       <div class="notice-row chrome"><output id="notice" role="status" aria-live="polite">Loading renderer</output><span id="timer-reading" class="timer-reading"></span></div>
-      <footer class="viewport-footer chrome"><span>128 &times; 64 <span class="footer-separator">/</span> Standard HDS</span><span id="renderer-version">U8g2</span></footer>
+      <footer class="viewport-footer chrome"><span>128 &times; 64 <span class="footer-separator">/</span> Demo 3.1.18</span><span id="renderer-version">U8g2</span></footer>
     </main>
   </div>
   <button id="exit-clean" class="icon-button capture-exit" type="button" title="Exit clean view" aria-label="Exit clean view"><span data-icon="Minimize2" aria-hidden="true"></span></button>

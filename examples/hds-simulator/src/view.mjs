@@ -1,5 +1,6 @@
 import { setIcon } from './icons.mjs';
 import { menuIds } from './menus.mjs';
+import { demoFirmware } from './integrations.mjs';
 import { updateNumberButtons } from './number-controls.mjs';
 
 const element = id => document.getElementById(id);
@@ -96,7 +97,7 @@ export function presentState(state) {
 export function enableControls(metadata) {
   element('controls-fieldset').disabled = false;
   for (const id of ['play-pause', 'step', 'restart', 'scene', 'circle', 'square']) element(id).disabled = false;
-  element('renderer-version').textContent = `U8g2 ${metadata?.u8g2Version || '2.36.18'} / 1efca39`;
+  element('renderer-version').textContent = `U8g2 ${metadata?.u8g2Version || '2.36.18'} / ${demoFirmware.revision}`;
 }
 
 export function setView(mode) {

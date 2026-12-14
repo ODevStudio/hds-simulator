@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { advance, createState, defaults, dispatch, menuRows, readSettings, saveSettings, snapshot } from "../src/state.mjs";
 import { SETTINGS_KEY, validateSettings } from "../src/storage.mjs";
+import { integrationDefaults } from "../src/integrations.mjs";
 
 const event = (state, type, values = {}) => dispatch(state, { type, ...values });
 const ready = (settings) => advance(createState(settings), 1000);
@@ -59,7 +60,7 @@ test("menu navigation acts on release, wraps, and holds suppress release", () =>
   assert.equal(down.menu.selected, 0);
   assert.equal(event(down, "buttonUp", { name: "circle" }).menu.selected, 1);
   const previous = hold(main, "circle");
-  assert.equal(previous.menu.selected, 5);
+  assert.equal(previous.menu.selected, 7);
   assert.equal(previous.screen, "main");
   const scale = tap(row(main, 1), "square");
   assert.equal(scale.screen, "scale");
@@ -72,6 +73,30 @@ test("menu navigation acts on release, wraps, and holds suppress release", () =>
   assert.equal(advance(exiting, 1000).screen, "weighing");
 });
 
+test("demo plugin rows follow the DRS build and keep integration settings exclusive", () => {
+  const main = jump(ready(), "main");
+  assert.deepEqual(menuRows(main), ["Exit","Scale","Connections","SofronioDRS","Display","Power","Grind by weight","Info"]);
+  const drs = tap(row(main, 3), "square");
+  assert.deepEqual(menuRows(drs), ["Back","DRS o","API: WiFi","Brew: Free","Pour 16.0 +","Pour 16.0 -",
+    "Esp 18.0 +","Esp 18.0 -","Target: Off","Ratio 1:2.0 +","Ratio 1:2.0 -"]);
+  const active = tap(row(drs, 1), "square");
+  const api = tap(row(active, 1), "square");
+  const recipe = tap(row(api, 1), "square");
+  const adjusted = tap(row(recipe, 1), "square");
+  assert.deepEqual(menuRows(adjusted).slice(1,5), ["DRS x","API: BLE","Brew: Hoffmann","Pour 16.5 +"]);
+  const grinder = tap(row(jump(adjusted, "grinder"),1),"square");
+  assert.equal(grinder.settings.integration,"grinder");
+  assert.equal(menuRows(jump(grinder,"drs"))[1],"DRS o");
+  const editor = tap(row(grinder,2),"square");
+  const increase = tap(row(editor,2),"square");
+  assert.equal(menuRows(increase)[3],"15.1g Save");
+  assert.equal(increase.settings.grinderTarget,150);
+  const saved = tap(row(increase,1),"square");
+  assert.equal(menuRows(saved)[3],"Target: 15.1g");
+  assert.deepEqual(validateSettings(saved.settings), saved.settings);
+  assert.equal(validateSettings({grinderTarget:100,safety:99}).safety,20);
+});
+
 test("default pouring adds three grams per simulated second", () => {
   const pouring = event(ready(), "togglePour");
   assert.equal(snapshot(advance(pouring, 2000)).weight, 6);
@@ -79,7 +104,7 @@ test("default pouring adds three grams per simulated second", () => {
 });
 
 test("demo menus page four rows without changing navigation or wraparound", () => {
-  for (const id of ["main", "scale", "connections", "display", "power", "info"]) {
+  for (const id of ["main", "scale", "connections", "drs", "display", "power", "grinder", "info"]) {
     let state = jump(ready(), id);
     const rows = menuRows(state);
     for (let selected = 0; selected < rows.length; selected++) {
@@ -389,7 +414,7 @@ test("standard menu rows and settings defaults match firmware declarations and v
     assert.ok(match, firmwareKey);
     return [key, match[1] === "true" ? true : match[1] === "false" ? false : Number(match[1].replace(/f$/, ""))];
   }));
-  assert.deepEqual(defaults, settings);
+  assert.deepEqual(defaults, { ...settings, ...integrationDefaults });
   const declarations = new Map([...source.matchAll(/^const Menu (menu\w+) = \{\s*("[^"]*"|menu\w+),/gm)]
     .map((match) => [match[1], match[2]]));
   const labels = new Map([...source.matchAll(/^char (menu\w+)\[[^\]]*\] = ("[^"]*");/gm)]
@@ -435,6 +460,10 @@ test("standard menu rows and settings defaults match firmware declarations and v
       return label.slice(0, -1) + (settings[link[0]] ? "x" : "o");
     });
     const frame = snapshot(jump(ready(settings), id));
+    if (id === "main") {
+      rows.splice(3, 0, "SofronioDRS");
+      rows.splice(6, 0, "Grind by weight");
+    }
     assert.deepEqual(frame.menu.rows, rows, id);
     assert.equal(frame.menu.totalPages, Math.ceil(rows.length / 4), id);
   }

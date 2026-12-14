@@ -1,4 +1,5 @@
 import { defaults, driftValues, validateSettings } from "./storage.mjs";
+import { activateIntegration, demoFirmware, editGrinder } from "./integrations.mjs";
 import { backToMain, driftLabel, infoScreens, isMenu, menuRows, menuRowsPerPage, navigateMenu, openMenu, selectedMenuItem } from "./menus.mjs";
 import { consumeHeldButtons, DOUBLE_CLICK_MS, heldButtons, initialButtons, nextButtonDeadline, pressButton, releaseButton, takeDueButtons } from "./buttons.mjs";
 
@@ -18,7 +19,7 @@ export function createState(settings = defaults) {
     grossWeight: 0, tareOffset: 0, pourRate: 3, pouring: false, timerMs: 0, timerRunning: false,
     icons: { bleEnabled: true, bleConnected: false, wifiEnabled: saved.wifiOnBoot, wifiConnected: false,
       batteryPercent: 90, usbPresent: true, charging: true, heartbeat: false },
-    info: { firmwareVersion: "FW: 3.1.17", buildDate: "Nov 20 2026", revision: "1efca39",
+    info: { ...demoFirmware,
       deviceName: "hds-simulator", ssid: "N/A", ip: "0.0.0.0", wifiMode: saved.wifiOnBoot ? "AP" : "Idle",
       wifiCredentialsSaved: false, batteryVoltage: 4.03, batteryHealth: 94, batteryPage: 0, calibrated: false },
     feedback: null, status: "", restartPending: false, logoNextSample: false,
@@ -58,6 +59,9 @@ function back(state) {
 }
 
 function activate(state) {
+  if (state.menu.id === "drs" || state.menu.id === "grinder") {
+    return state.menu.selected ? activateIntegration(state, feedback) : back(state);
+  }
   const item = selectedMenuItem(state);
   if (item.kind === "menu") return openMenu(state, item.id);
   if (item.kind === "back") return back(state);
@@ -131,6 +135,9 @@ function applyButton(state, action) {
     return state;
   }
   if (isMenu(state.screen)) {
+    if (state.menu.edit && action.name === "square" && ["tap", "hold"].includes(action.type)) {
+      return editGrinder(state, action.type === "hold");
+    }
     if (action.type === "hold") return action.name === "circle" ? navigateMenu(state, -1) : back(state);
     if (action.type === "tap") return action.name === "circle" ? navigateMenu(state, 1) : activate(state);
     return state;

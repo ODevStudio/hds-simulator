@@ -1,3 +1,5 @@
+import { integrationDefaults, validIntegrationSetting } from "./integrations.mjs";
+
 const settingsDirectory = globalThis.location ? new URL('.', globalThis.location.href).pathname : '/';
 export const SETTINGS_KEY = "hds-simulator.settings.v1" + (settingsDirectory === '/' ? '' : `:${settingsDirectory}`);
 export const driftValues = Object.freeze([0, 0.05, 0.075, 0.1, 0.2]);
@@ -15,17 +17,21 @@ export const defaults = Object.freeze({
   tapTimer: false,
   driftCompensation: 0.05,
   wakeOnWeight: 0,
+  ...integrationDefaults,
 });
 
 export function validateSettings(value) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
-  return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
+  const settings = { ...defaults };
+  for (const [key, fallback] of Object.entries(defaults)) {
     const candidate = Object.hasOwn(source, key) ? source[key] : fallback;
     const valid = typeof fallback === "boolean" ? typeof candidate === "boolean" :
       key === "driftCompensation" ? driftValues.includes(candidate) :
-      Number.isInteger(candidate) && candidate >= 0 && candidate <= 3;
-    return [key, valid ? candidate : fallback];
-  }));
+      key === "wakeOnWeight" ? Number.isInteger(candidate) && candidate >= 0 && candidate <= 3 :
+      validIntegrationSetting(key, candidate, settings);
+    if (valid) settings[key] = candidate;
+  }
+  return settings;
 }
 
 export function readSettings(storage) {

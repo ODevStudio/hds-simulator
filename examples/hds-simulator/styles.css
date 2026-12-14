@@ -43,8 +43,12 @@ h1 { font-size: 16px; line-height: 22px; margin: 0; font-weight: 600; }
 .drs-state span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
 .drs-display { display: grid; place-items: center; padding: 0; border: 0; overflow: hidden; }
 .drs-display .scale-photo { inset: 0; }
+.drs-display .oled-zoom { position: absolute; left: 45.68%; top: 76.46%; width: 15.37%; height: 15.78%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.drs-display .oled-zoom:is(:hover,:active):not(:disabled) { background: transparent; }
+.drs-display .physical-button::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: max(100%,44px); height: max(100%,44px); }
+.drs-display.enlarged .oled-zoom { inset: 0; width: 100%; height: 100%; cursor: zoom-out; outline-offset: -2px; }
 .drs-display.enlarged .scale-layer { display: contents; }
-.drs-display.enlarged :is(.scale-photo,.oled-cover) { display: none; }
+.drs-display.enlarged :is(.scale-photo,.oled-cover,.physical-button) { display: none; }
 .drs-display.enlarged #oled { width: 60%; inset: 3% 20%; }
 .drs-display .scale-window.detail { width: 100%; }
 @media (max-width: 760px) {
@@ -58,7 +62,7 @@ h1 { font-size: 16px; line-height: 22px; margin: 0; font-weight: 600; }
   .app-header .version { display: none; }
   .app-header .identity h1 { width: 70px; line-height: 16px; }
   .drs-display .scale-window.detail { aspect-ratio: 2.6; }
-  .drs-display .detail .scale-layer { width: 267%; left: -92%; top: -261%; }
+  .drs-display .detail .scale-layer { width: 232%; left: -73.75%; top: -221%; }
   .drs-display.enlarged #oled { width: 72%; inset: 3% 14%; }
 }
 .workspace { display: grid; grid-template-columns: 294px minmax(0, 1fr); min-height: calc(100vh - 76px); }

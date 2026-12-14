@@ -9,8 +9,13 @@ WebSocket API lets automation operate the same controls and read the state.
 - [Current simulator](https://odevstudio.github.io/hds-simulator/) follows `main`.
 - [Menu demo](https://odevstudio.github.io/hds-simulator/demo/) follows `odev/menu-demo`.
 
-Both run directly in the browser and default to the 3.1.17 menu press indicators
-and App Text scrolling. The demo shows compact `BH` and `CL` readings in
+Current retains the 3.1.17 menu. The demo models the 3.1.18-based
+[SofronioDRS build](https://github.com/decentespresso/openscale/commit/2b72104)
+with SofronioDRS and Grind by weight in the main menu and screen picker.
+The integrations are mutually exclusive. Plug selection and grinder settings
+are local simulations only. Enabling DRS lets the dashboard simulators start
+with the saved doses, espresso target and brew preset.
+The demo shows compact `BH` and `CL` readings in
 `Info` > `Bat. Info` and offers `Icons`, `Side lines`, and `XOR corner icons`
 as alternate button feedback in Session.
 Reloading or resetting defaults restores `Firmware` feedback. Each page saves
@@ -22,7 +27,8 @@ The demo also includes the [SofronioDRS WiFi dashboard](https://odevstudio.githu
 and [BLE dashboard](https://odevstudio.github.io/hds-simulator/demo/?drs=ble).
 Both start with simulated scale readings. Loading a recipe shows the dosing
 screen; starting a brew drives the HDS OLED, graph and history from the same
-session. Select the display to enlarge it. These views share browser-local
+session. Circle tares when idle. Square starts or stops a simulated brew and
+closes a finished result. Only the OLED toggles zoom. These views share browser-local
 history, never pair with a scale and do not implement a radio emulator.
 The menu simulator remains available at the original demo URL.
 
@@ -123,7 +129,8 @@ No ESP-IDF or PlatformIO build is needed. `include/`, `src/` and
 `platformio.ini` preserve firmware reference source for extraction and tests;
 this standalone repository does not provide a supported hardware-firmware build.
 Future rebuilds record this repository's current Git commit as their source
-commit. The simulated firmware fixture remains pinned to the version above.
+commit. The stock rendering sources remain pinned; the demo supplies its own
+firmware identity, menu rows and plugin settings at runtime.
 
 ## Verification
 

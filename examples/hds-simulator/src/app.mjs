@@ -25,7 +25,14 @@ const oledFrame = now => Math.floor(now * 52 / 1000);
 
 function redrawOled(current) {
   if (!renderer) return;
-  presentPixels(renderer.render(current));
+  const drs = current.screen === 'weighing' && current.settings.integration === 'drs';
+  const brewing = current.timerRunning || current.timerMs > 0;
+  const display = drs ? { ...current, screen:'sofronio', drs:{
+    extraction:brewing, dose:current.settings.pourDose / 10,
+    flow:current.controls.pouring ? current.controls.pourRate : 0,
+    first_drop_ms:brewing ? current.now - current.timerMs : null,
+  }} : current;
+  presentPixels(renderer.render(display));
   lastOledFrame = oledFrame(current.now);
 }
 
