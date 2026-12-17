@@ -11,12 +11,14 @@ const drsRecipePrepLimit = 80;
 const drsRecipePresets = [
   {
     name: 'Hoffmann 1-Cup', dose_dg: 150,
+    cover: { icon: 'cone', color: 'mint' },
     prep: { brewer: 'Hario V60 (1 cup)' },
     notes: 'Swirl gently at 0:10 after the bloom pour. Swirl again at 2:00 after the final pour. Let the brew drain; around 3:00 is a guide, not a stop time.',
     steps: [[500, 10, 'Bloom'], [0, 35, 'Swirl gently'], [1000, 15], [0, 10], [1500, 10], [0, 10], [2000, 10], [0, 10], [2500, 10]],
   },
   {
     name: 'Kasuya 4:6', dose_dg: 200,
+    cover: { icon: 'cone', color: 'rose' },
     prep: { brewer: 'Hario V60', grind: 'Coarse', temperature_c: 92 },
     notes: 'Stop pouring at each target and wait for the next start. Remove the dripper at 3:30.',
     noPace: true,
@@ -24,6 +26,7 @@ const drsRecipePresets = [
   },
   {
     name: 'Howell V60', dose_dg: 260,
+    cover: { icon: 'cone', color: 'gold' },
     prep: { brewer: 'Hario V60-02' },
     notes: 'Rinse the filter and discard the rinse water. Level the grounds and tare. Pour from the center outward and back inward. Let the brew drain; expect around 3:30.',
     steps: [[650, 15, 'Pour in circles'], [0, 15], [1300, 15], [0, 15], [1950, 15], [0, 15], [2600, 15], [0, 15], [3250, 15], [0, 15], [3900, 15]],
@@ -54,7 +57,11 @@ function drsRecipeStepPace(step) {
 }
 
 const drsCoverIcons = ['cone', 'flat', 'robot', 'flair'];
-const drsCoverColors = ['mint', 'amber', 'blue', 'rose', 'iris'];
+const drsCoverThemes = {
+  mint: 'Finca', rose: 'Cherries', amber: 'Crema', blue: 'Ice',
+  plum: 'Grind', gold: 'Harvest', teal: 'Rain', iris: 'Bloom',
+};
+const drsCoverColors = Object.keys(drsCoverThemes);
 
 function drsRecipeCover(cover) {
   if (!drsCoverIcons.includes(cover?.icon) || !drsCoverColors.includes(cover?.color)) return null;

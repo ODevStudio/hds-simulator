@@ -16,6 +16,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Spiral 350",
+          "cover": {"icon":"cone","color":"iris"},
           "dose_dg": 220,
           "timing": "time",
           "steps": [
@@ -48,6 +49,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Wave 185",
+          "cover": {"icon":"flat","color":"teal"},
           "dose_dg": 250,
           "timing": "time",
           "steps": [
@@ -82,6 +84,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Origami Cone",
+          "cover": {"icon":"cone","color":"rose"},
           "dose_dg": 150,
           "timing": "time",
           "steps": [
@@ -112,6 +115,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Chemex 3-Cup",
+          "cover": {"icon":"cone","color":"mint"},
           "dose_dg": 260,
           "timing": "time",
           "steps": [
@@ -144,6 +148,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Chemex for Two",
+          "cover": {"icon":"cone","color":"gold"},
           "dose_dg": 520,
           "timing": "time",
           "steps": [
@@ -174,6 +179,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "V60 for Two",
+          "cover": {"icon":"cone","color":"iris"},
           "dose_dg": 300,
           "timing": "time",
           "steps": [
@@ -208,6 +214,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Switch Hybrid",
+          "cover": {"icon":"cone","color":"teal"},
           "dose_dg": 200,
           "timing": "time",
           "steps": [
@@ -239,6 +246,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Flash Brew",
+          "cover": {"icon":"cone","color":"blue"},
           "dose_dg": 300,
           "timing": "time",
           "steps": [
@@ -273,6 +281,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Orea V3 Wide",
+          "cover": {"icon":"flat","color":"iris"},
           "dose_dg": 100,
           "timing": "time",
           "steps": [
@@ -304,6 +313,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Orea V3 Ice",
+          "cover": {"icon":"flat","color":"blue"},
           "dose_dg": 180,
           "timing": "time",
           "steps": [
@@ -336,6 +346,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Orea V3 Fine",
+          "cover": {"icon":"flat","color":"plum"},
           "dose_dg": 120,
           "timing": "time",
           "steps": [
@@ -362,6 +373,7 @@ const brewCollection = {
         "format": "openscale.drs-recipe/v2",
         "recipe": {
           "name": "Orea V4 Easy",
+          "cover": {"icon":"flat","color":"mint"},
           "dose_dg": 160,
           "timing": "time",
           "steps": [
@@ -388,6 +400,7 @@ const brewCollection = {
   "espresso": [
     {
       "name": "Robot Classic",
+      "cover": {"icon":"robot","color":"amber"},
       "pace_s": 30,
       "settings": {
         "espresso": 16,
@@ -413,6 +426,7 @@ const brewCollection = {
     },
     {
       "name": "Robot Light",
+      "cover": {"icon":"robot","color":"iris"},
       "pace_s": 30,
       "settings": {
         "espresso": 18,
@@ -439,6 +453,7 @@ const brewCollection = {
     },
     {
       "name": "Robot Pre-ground",
+      "cover": {"icon":"robot","color":"plum"},
       "pace_s": 30,
       "settings": {
         "espresso": 14,
@@ -465,6 +480,7 @@ const brewCollection = {
     },
     {
       "name": "Flair 58 Double",
+      "cover": {"icon":"flair","color":"amber"},
       "pace_s": 32.5,
       "settings": {
         "espresso": 18,
@@ -490,6 +506,7 @@ const brewCollection = {
     },
     {
       "name": "Flair PRO2 Lungo",
+      "cover": {"icon":"flair","color":"gold"},
       "pace_s": 40,
       "settings": {
         "espresso": 20,
@@ -516,6 +533,7 @@ const brewCollection = {
     },
     {
       "name": "Flair PRO3 Short",
+      "cover": {"icon":"flair","color":"amber"},
       "settings": {
         "espresso": 16,
         "ratio": 1.5,
