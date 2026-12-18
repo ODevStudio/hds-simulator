@@ -6,8 +6,8 @@ WebSocket API lets automation operate the same controls and read the state.
 
 ## Browser Versions
 
-- [Current simulator](https://odevstudio.github.io/hds-simulator/) follows `main`.
-- [Menu demo](https://odevstudio.github.io/hds-simulator/demo/) follows `odev/menu-demo`.
+- [Current simulator](https://decentespresso.github.io/hds-simulator/) follows `main`.
+- [Menu demo](https://decentespresso.github.io/hds-simulator/demo/) follows `odev/menu-demo`.
 
 Both run directly in the browser without installing anything. The demo branch can
 preview menu experiments without changing the current page. Each page saves its own
@@ -28,9 +28,9 @@ No Python, npm, compiler or library installation is needed to run them.
 
 | Computer | Download |
 | --- | --- |
-| Windows x64 | [HDS-Simulator-Windows-x64.zip](https://github.com/ODevStudio/hds-simulator/releases/download/v0.1.0/HDS-Simulator-Windows-x64.zip) |
-| Mac with Apple silicon | [HDS-Simulator-macOS-Apple-Silicon.tar.gz](https://github.com/ODevStudio/hds-simulator/releases/download/v0.1.0/HDS-Simulator-macOS-Apple-Silicon.tar.gz) |
-| Mac with Intel processor | [HDS-Simulator-macOS-Intel.tar.gz](https://github.com/ODevStudio/hds-simulator/releases/download/v0.1.0/HDS-Simulator-macOS-Intel.tar.gz) |
+| Windows x64 | [HDS-Simulator-Windows-x64.zip](https://github.com/decentespresso/hds-simulator/releases/download/v0.1.0/HDS-Simulator-Windows-x64.zip) |
+| Mac with Apple silicon | [HDS-Simulator-macOS-Apple-Silicon.tar.gz](https://github.com/decentespresso/hds-simulator/releases/download/v0.1.0/HDS-Simulator-macOS-Apple-Silicon.tar.gz) |
+| Mac with Intel processor | [HDS-Simulator-macOS-Intel.tar.gz](https://github.com/decentespresso/hds-simulator/releases/download/v0.1.0/HDS-Simulator-macOS-Intel.tar.gz) |
 
 Extract the entire archive. Double-click `START.cmd` on Windows or
 `START.command` on macOS. Keep the launcher window open; Ctrl+C stops the
@@ -41,7 +41,7 @@ launch has not been tested. Only approve a package you trust using Apple's
 [Privacy & Security instructions](https://support.apple.com/en-us/102445).
 Do not disable Gatekeeper or remove quarantine flags from untrusted downloads.
 
-[Release notes](https://github.com/ODevStudio/hds-simulator/releases/tag/v0.1.0)
+[Release notes](https://github.com/decentespresso/hds-simulator/releases/tag/v0.1.0)
 and [SHA-256 checksums](SHA256SUMS.txt) describe the exact reviewed archives.
 
 ## Simulation
