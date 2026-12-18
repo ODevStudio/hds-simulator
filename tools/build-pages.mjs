@@ -37,7 +37,7 @@ async function buildVariant(repository, directory, demo) {
   const app = path.join(root, 'examples/hds-simulator');
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('Invalid source revision');
-  const sourceUrl = `https://github.com/ODevStudio/hds-simulator/tree/${revision}`;
+  const sourceUrl = `https://github.com/decentespresso/hds-simulator/tree/${revision}`;
   for (const file of ['dist/renderer.mjs', 'dist/renderer.wasm',
     'dist/renderer-meta.json', 'assets/hds-scale.png', 'assets/lucide-LICENSE']) {
     await copyOrdinaryFile(path.join(app, file), path.join(directory, file));
@@ -53,7 +53,7 @@ async function buildVariant(repository, directory, demo) {
     `<a href="${demo ? '../' : './'}"${demo ? '' : ' aria-current="page"'}>Current</a>` +
     `<a href="${demo ? './' : './demo/'}"${demo ? ' aria-current="page"' : ''}>Menu demo</a>` +
     `<a class="source-link" href="${sourceUrl}">Source</a>` +
-    `<a href="https://github.com/ODevStudio/hds-simulator/blob/${revision}/THIRD_PARTY_NOTICES.md">Notices</a></nav>`;
+    `<a href="https://github.com/decentespresso/hds-simulator/blob/${revision}/THIRD_PARTY_NOTICES.md">Notices</a></nav>`;
   const original = await readFile(path.join(app, 'index.html'), 'utf8');
   if (!original.includes('<meta name="hds-control-api" content="">')) throw new Error('Static API must remain disabled');
   const titled = replaceOnce(original, '<title>HDS Browser Simulator</title>', `<title>HDS Simulator - ${label}</title>`);
